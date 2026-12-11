@@ -73,11 +73,32 @@ deploy: build-deploy build-frontend-deploy
     mv -f ~/.local/lib/ldap/.backend.new ~/.local/lib/ldap/ldap-backend
     rm -rf ~/.local/lib/ldap/web.new
     cp -r target/dx/ldap-frontend/release/web/public ~/.local/lib/ldap/web.new
-    systemctl --user restart ldap.service
     rm -rf ~/.local/lib/ldap/web.old
     if [ -d ~/.local/lib/ldap/web ]; then mv ~/.local/lib/ldap/web ~/.local/lib/ldap/web.old; fi
     mv ~/.local/lib/ldap/web.new ~/.local/lib/ldap/web
     rm -rf ~/.local/lib/ldap/web.old
+    # Restart last, so the new binary starts with the new bundle in place.
+    systemctl --user restart ldap.service
+
+# The env file is written only if absent - it may hold settings by now. Then
+# `just deploy` puts the binary and bundle where the unit expects them.
+# One-time setup of the user service: env file, unit, enabled at login.
+install-service:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p ~/.config/ldap ~/.config/systemd/user
+    if [ ! -e ~/.config/ldap/env ]; then
+        cargo run -q -p ldap-backend -- print-env-template \
+            | sed "s|^LDAP_APP_STATIC_DIR=\$|LDAP_APP_STATIC_DIR=$HOME/.local/lib/ldap/web|" \
+            > ~/.config/ldap/env
+        chmod 600 ~/.config/ldap/env
+        echo "wrote ~/.config/ldap/env"
+    else
+        echo "kept the existing ~/.config/ldap/env"
+    fi
+    install -m 644 systemd/ldap.service ~/.config/systemd/user/ldap.service
+    systemctl --user daemon-reload
+    systemctl --user enable ldap.service
 
 clean:
     cargo clean

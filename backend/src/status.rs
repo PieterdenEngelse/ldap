@@ -88,12 +88,48 @@ fn host_of(url: &str) -> Option<&str> {
     hostport.split(':').next().filter(|h| !h.is_empty())
 }
 
-pub async fn run(url: &str) -> Status {
-    let mut checks = Vec::new();
+/// Whether the app's own connection to the directory is encrypted. An
+/// unencrypted one is a failure and turns the light red: binds, passwords
+/// and every result cross in clear text. `mode` is Config::connection_mode.
+fn encryption_check(mode: &str, verify: bool) -> Check {
+    match (mode, verify) {
+        ("plain", _) => check(
+            "Encryption",
+            "fail",
+            "the app's connection is unencrypted - binds and results cross in clear text. Set LDAP_APP_STARTTLS=1 with LDAP_APP_CA_FILE, or use an ldaps:// URL",
+            None,
+        ),
+        ("ldapi", _) => check(
+            "Encryption",
+            "ok",
+            "the app connects over the local socket; nothing crosses a network",
+            None,
+        ),
+        (m, false) => check(
+            "Encryption",
+            "warn",
+            format!("the app's connection is encrypted ({m}), but the server's certificate is not checked (LDAP_APP_TLS_NO_VERIFY=1)"),
+            None,
+        ),
+        (m, true) => check(
+            "Encryption",
+            "ok",
+            format!("the app's connection is encrypted ({m}) and the server's certificate checked"),
+            None,
+        ),
+    }
+}
 
-    // 1. Connection: TCP plus the LDAP handshake.
+/// `settings` is how the app connects (StartTLS, certificate checks); the
+/// timeout is added here. `mode` and `verify` say how that protects the
+/// connection, for the Encryption check.
+pub async fn run(url: &str, settings: LdapConnSettings, mode: &str, verify: bool) -> Status {
+    let mut checks = Vec::new();
+    let encryption = encryption_check(mode, verify);
+
+    // 1. Connection: TCP plus the LDAP handshake (and TLS, if configured).
     let t = Instant::now();
-    let settings = LdapConnSettings::new().set_conn_timeout(TIMEOUT);
+    let settings = settings.set_conn_timeout(TIMEOUT);
     let mut ldap = match LdapConnAsync::with_settings(settings, url).await {
         Ok((conn, ldap)) => {
             ldap3::drive!(conn);
@@ -104,6 +140,7 @@ pub async fn run(url: &str) -> Status {
                 format!("connected to {url}"),
                 Some(ms),
             ));
+            checks.push(encryption);
             ldap
         }
         Err(e) => {
@@ -113,6 +150,7 @@ pub async fn run(url: &str) -> Status {
                 format!("{url}: {e}"),
                 Some(ms_since(t)),
             ));
+            checks.push(encryption);
             return finish(url, checks);
         }
     };
@@ -428,9 +466,21 @@ mod tests {
         assert_eq!(host_of("nonsense"), None);
     }
 
+    #[test]
+    fn unencrypted_is_red_socket_is_not() {
+        assert_eq!(encryption_check("plain", true).state, "fail");
+        assert_eq!(encryption_check("ldapi", true).state, "ok");
+        assert_eq!(encryption_check("starttls", true).state, "ok");
+        assert_eq!(encryption_check("ldaps", false).state, "warn");
+        let s = finish("ldap://x", vec![encryption_check("plain", true)]);
+        assert_eq!(s.overall, "unhealthy");
+        // red, but not a 502: the server itself answers
+        assert!(!s.unreachable());
+    }
+
     #[tokio::test]
     async fn unreachable_server_is_unhealthy() {
-        let s = run("ldap://127.0.0.1:1").await;
+        let s = run("ldap://127.0.0.1:1", LdapConnSettings::new(), "plain", true).await;
         assert_eq!(s.overall, "unhealthy");
         assert!(s.unreachable());
         assert_eq!(s.checks[0].state, "fail");

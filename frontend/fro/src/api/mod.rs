@@ -24,6 +24,10 @@ pub struct Health {
     #[serde(default)]
     pub naming_contexts: Vec<String>,
     pub error: Option<String>,
+    /// How the app connects: "plain", "starttls" or "ldaps".
+    pub connection: Option<String>,
+    /// False when LDAP_APP_TLS_NO_VERIFY accepts any certificate.
+    pub tls_verify: Option<bool>,
 }
 
 /// A 502 still carries a Health body with the server's error in it, so the
@@ -130,4 +134,88 @@ pub struct StatusCheck {
 
 pub async fn status() -> Result<Status, String> {
     get_json("/api/status").await
+}
+
+/// GET /api/status-log/{status}. Mirrors the backend's
+/// `status_log::StatusLog` - change the two together.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct StatusLog {
+    pub status: Option<String>,
+    pub log_path: Option<String>,
+    pub total_lines: Option<usize>,
+    pub showing_lines: Option<usize>,
+    /// The newest lines, oldest first.
+    pub content: Option<String>,
+}
+
+pub async fn status_log(status: &'static str) -> Result<StatusLog, String> {
+    get_json(&format!("/api/status-log/{status}")).await
+}
+
+/// GET /api/schema-stats. Mirrors the backend's `directory::SchemaStats` -
+/// change the two together. Counts read live, so loading a schema file on
+/// the server shows up here without a new build.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SchemaStatsResponse {
+    pub ldap: Option<String>,
+    pub url: Option<String>,
+    pub stats: Option<SchemaStats>,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SchemaStats {
+    pub attribute_types: Option<usize>,
+    #[serde(default)]
+    pub usage: std::collections::BTreeMap<String, usize>,
+    pub matching_rules: Option<usize>,
+    #[serde(default)]
+    pub matching: Vec<MatchingKind>,
+    pub case_exact: Option<usize>,
+    pub syntaxes_known: Option<usize>,
+    pub syntaxes_used: Option<usize>,
+    #[serde(default)]
+    pub top_syntaxes: Vec<SyntaxUse>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct MatchingKind {
+    pub kind: Option<String>,
+    pub types: Option<usize>,
+    pub most_used: Option<String>,
+    pub most_used_types: Option<usize>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SyntaxUse {
+    pub oid: Option<String>,
+    pub desc: Option<String>,
+    pub types: Option<usize>,
+}
+
+pub async fn schema_stats() -> Result<SchemaStatsResponse, String> {
+    get_json("/api/schema-stats").await
+}
+
+/// GET /api/root-dse. Mirrors the backend's `directory::RootDse`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct RootDseResponse {
+    pub ldap: Option<String>,
+    pub url: Option<String>,
+    pub root_dse: Option<RootDse>,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct RootDse {
+    #[serde(default)]
+    pub controls: Vec<String>,
+    #[serde(default)]
+    pub extensions: Vec<String>,
+    #[serde(default)]
+    pub features: Vec<String>,
+}
+
+pub async fn root_dse() -> Result<RootDseResponse, String> {
+    get_json("/api/root-dse").await
 }

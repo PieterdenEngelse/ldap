@@ -7,3 +7,4 @@ pub mod config;
 pub mod directory;
 pub mod settings;
 pub mod status;
+pub mod status_log;

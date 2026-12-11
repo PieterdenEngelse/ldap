@@ -43,7 +43,8 @@ pub const INFO_PARA_CLASS: &str = "mt-3 text-sm leading-relaxed text-base-conten
 ///
 /// `label` draws the trigger as a text link instead of the icon - for a term
 /// inside running text, which can then open its own modal, even from inside
-/// another one. `wide` lets a long modal use a large screen's width; a short
+/// another one. `wide` lets a long modal take the whole window, so it fits
+/// unscrolled (see CLAUDE.md: modals never scroll if avoidable); a short
 /// one stays narrow so its lines do not run across the whole screen.
 ///
 /// `trigger` replaces both with any markup - the header's status light is a
@@ -112,7 +113,7 @@ pub fn InfoButton(
                 div {
                     // whitespace-normal: a parent such as .stat-title may be
                     // nowrap, and it inherits through position: fixed.
-                    class: if wide { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl sm:max-w-2xl lg:max-w-4xl xl:max-w-5xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl" },
+                    class: if wide { "max-h-full w-full max-w-none overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl" },
                     onclick: move |e: Event<MouseData>| e.stop_propagation(),
                     div { class: "mb-3 flex items-start justify-between gap-3",
                         h3 { class: "text-base font-semibold", "{title}" }

@@ -23,9 +23,16 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-# No TLS features: slapd listens on loopback only, and the TLS stacks pull in
-# C code (native-tls) or a second rustls. Same choice as glpi-inv's auth.rs.
-ldap3 = { version = "0.12.1", default-features = false }
+# rustls with the ring provider: ldaps:// URLs and StartTLS work the day the
+# server gets a certificate. native-tls would pull in OpenSSL's C code;
+# rustls is already in the lock file through the frontend's reqwest.
+ldap3 = { version = "0.12.1", default-features = false, features = ["tls-rustls-ring"] }
+# For LDAP_APP_CA_FILE: the app builds ldap3's rustls config itself, so it can
+# trust a local CA on top of the system's. Same versions ldap3 uses.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
+rustls-native-certs = "0.8"
+# Timestamps in the status light's log (RFC 3339, UTC).
+time = { version = "0.3", features = ["formatting"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

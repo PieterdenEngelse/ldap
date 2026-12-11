@@ -2,7 +2,12 @@
 
 use std::sync::Arc;
 
-use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+    Json, Router,
+};
 use serde_json::{json, Value};
 
 use crate::config::Config;
@@ -15,6 +20,9 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/object-classes", get(object_classes))
         .route("/api/status", get(status))
+        .route("/api/status-log/{status}", get(status_log))
+        .route("/api/schema-stats", get(schema_stats))
+        .route("/api/root-dse", get(root_dse))
         .with_state(cfg.clone());
 
     match &cfg.static_dir {
@@ -30,11 +38,31 @@ pub fn router(cfg: AppState) -> Router {
 
 /// 200 with the naming contexts, or 502 with the server's own error.
 /// An unreachable directory must never look like an empty one.
+/// Both carry how the app connects (`connection`, `tls_verify`), so the
+/// Security page can say it even when the server is down.
 async fn health(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
-    match directory::naming_contexts(&cfg.ldap_url).await {
+    let (code, mut v) = match directory::naming_contexts(&cfg.ldap_url, cfg.conn_settings()).await {
         Ok(ctx) => (
             StatusCode::OK,
-            Json(json!({ "ldap": "ok", "url": cfg.ldap_url, "naming_contexts": ctx })),
+            json!({ "ldap": "ok", "url": cfg.ldap_url, "naming_contexts": ctx }),
+        ),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            json!({ "ldap": "error", "url": cfg.ldap_url, "error": format!("{e:#}") }),
+        ),
+    };
+    v["connection"] = json!(cfg.connection_mode());
+    v["tls_verify"] = json!(!cfg.tls_no_verify);
+    (code, Json(v))
+}
+
+/// 200 with every object class the server has loaded, or 502 with the
+/// server's own error - never an empty list for a server that did not answer.
+async fn object_classes(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
+    match directory::object_classes(&cfg.ldap_url, cfg.conn_settings()).await {
+        Ok(classes) => (
+            StatusCode::OK,
+            Json(json!({ "ldap": "ok", "url": cfg.ldap_url, "classes": classes })),
         ),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -43,13 +71,28 @@ async fn health(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
     }
 }
 
-/// 200 with every object class the server has loaded, or 502 with the
-/// server's own error - never an empty list for a server that did not answer.
-async fn object_classes(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
-    match directory::object_classes(&cfg.ldap_url).await {
-        Ok(classes) => (
+/// 200 with live counts over the server's attribute types, matching rules
+/// and syntaxes, or 502 with the server's own error.
+async fn schema_stats(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
+    match directory::schema_stats(&cfg.ldap_url, cfg.conn_settings()).await {
+        Ok(stats) => (
             StatusCode::OK,
-            Json(json!({ "ldap": "ok", "url": cfg.ldap_url, "classes": classes })),
+            Json(json!({ "ldap": "ok", "url": cfg.ldap_url, "stats": stats })),
+        ),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "ldap": "error", "url": cfg.ldap_url, "error": format!("{e:#}") })),
+        ),
+    }
+}
+
+/// 200 with the controls, extended operations and features the root DSE
+/// lists, or 502 with the server's own error.
+async fn root_dse(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
+    match directory::root_dse(&cfg.ldap_url, cfg.conn_settings()).await {
+        Ok(r) => (
+            StatusCode::OK,
+            Json(json!({ "ldap": "ok", "url": cfg.ldap_url, "root_dse": r })),
         ),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -62,13 +105,40 @@ async fn object_classes(State(cfg): State<AppState>) -> (StatusCode, Json<Value>
 /// light. 502 when the server could not be reached or read at all, with the
 /// checks still in the body, so the light can say which step failed.
 async fn status(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
-    let s = crate::status::run(&cfg.ldap_url).await;
+    let s = crate::status::run(
+        &cfg.ldap_url,
+        cfg.conn_settings(),
+        cfg.connection_mode(),
+        !cfg.tls_no_verify,
+    )
+    .await;
+    crate::status_log::record(&s);
     let code = if s.unreachable() {
         StatusCode::BAD_GATEWAY
     } else {
         StatusCode::OK
     };
     (code, Json(json!(s)))
+}
+
+/// The status light's log for one colour (healthy, degraded, unhealthy):
+/// the newest lines, each a change of status and why. 400 for any other
+/// name, so a request cannot reach a file outside the log directory.
+async fn status_log(Path(status): Path<String>) -> (StatusCode, Json<Value>) {
+    match crate::status_log::read(&status) {
+        None => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": format!("no log for {status:?}"),
+                "valid": crate::status_log::STATUSES,
+            })),
+        ),
+        Some(Ok(log)) => (StatusCode::OK, Json(json!(log))),
+        Some(Err(e)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("reading the log: {e}") })),
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -88,6 +158,9 @@ mod tests {
             static_dir: None,
             ldap_url: "ldap://127.0.0.1:1".into(),
             base_dn: None,
+            starttls: false,
+            tls_no_verify: false,
+            tls_config: None,
         });
         let res = router(cfg)
             .oneshot(Request::get("/api/health").body(Body::empty()).unwrap())

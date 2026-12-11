@@ -52,6 +52,10 @@ The flake sees only files git knows - `git add -N` a new source file.
 - **The frontend's response types duplicate the backend's** deliberately
   (no shared crate). Every field `Option`, so drift degrades to a blank
   cell. Change the two together.
+- **Modals should never scroll, if at all possible.** When the content
+  does not fit, first let the modal grow, up to the whole window
+  (`InfoButton { wide: true }`). Split it into tabs only if it still does
+  not fit at full window size.
 - **`dioxus` stays `=`-pinned to the dx in flake.nix**; bump both together.
   `dioxus-router` stays a caret range.
 

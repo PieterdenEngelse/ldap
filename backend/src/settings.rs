@@ -32,6 +32,26 @@ pub const SETTINGS: &[Setting] = &[
         default: None,
         help: "Search base, e.g. dc=example,dc=org.",
     },
+    Setting {
+        name: "LDAP_APP_STARTTLS",
+        default: Some("0"),
+        help: "1: upgrade an ldap:// connection to TLS with StartTLS, and fail if the server cannot. An ldaps:// URL is TLS from the start and ignores this.",
+    },
+    Setting {
+        name: "LDAP_APP_TLS_NO_VERIFY",
+        default: Some("0"),
+        help: "1: accept any server certificate - for a lab server with a self-signed one. Otherwise the certificate must chain to the system's trusted CAs.",
+    },
+    Setting {
+        name: "LDAP_APP_LOG_DIR",
+        default: None,
+        help: "Where the status light's log is kept, one file per colour. Unset: $XDG_STATE_HOME/ldap/logs, else ~/.local/state/ldap/logs.",
+    },
+    Setting {
+        name: "LDAP_APP_CA_FILE",
+        default: None,
+        help: "PEM file of extra CA certificates to trust for ldaps:// and StartTLS, on top of the system's - e.g. /var/lib/local-ca/ca.pem, the CA that signs this box's slapd certificate.",
+    },
 ];
 
 /// The value of a registered setting: the environment, else its default.
