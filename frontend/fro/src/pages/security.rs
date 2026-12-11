@@ -1,5 +1,8 @@
 //! Security: how the directory is protected - who may read and change what,
 //! and how connections and passwords are kept safe. Topics to follow.
+//!
+//! The Encryption tile describes this server as it is set up - the local CA
+//! and openldap.nix - so change it together with those.
 use crate::api::{self, Health, Status};
 use crate::components::{InfoButton, INFO_PARA_CLASS};
 use dioxus::prelude::*;
@@ -9,11 +12,13 @@ const PRE_CLASS: &str =
 
 const APP_SETTINGS: &str = "LDAP_APP_URL=ldaps://ldap.example.org   TLS from the start, port 636
 LDAP_APP_STARTTLS=1                    upgrade an ldap:// connection
+LDAP_APP_CA_FILE=/var/lib/local-ca/ca.pem
+                                       trust this CA as well as the system's
 LDAP_APP_TLS_NO_VERIFY=1               accept any certificate (lab only)";
 
-const SERVER_CONFIG: &str = "olcTLSCertificateFile: /path/to/server.crt
-olcTLSCertificateKeyFile: /path/to/server.key
-olcTLSCACertificateFile: /path/to/ca.crt";
+const SERVER_CONFIG: &str = "olcTLSCertificateFile: /var/lib/openldap-tls/cert.pem
+olcTLSCertificateKeyFile: /var/lib/openldap-tls/key.pem
+olcTLSCACertificateFile: /var/lib/local-ca/ca.pem";
 
 #[component]
 pub fn Security() -> Element {
@@ -63,6 +68,7 @@ fn EncryptionTile() -> Element {
     let mode_text = match mode.as_deref() {
         Some("ldaps") => "LDAPS: TLS from the first byte",
         Some("starttls") => "StartTLS: upgraded to TLS before anything else is sent",
+        Some("ldapi") => "the local socket: nothing crosses a network",
         Some("plain") => "unencrypted",
         _ => "…",
     };
@@ -75,6 +81,9 @@ fn EncryptionTile() -> Element {
             "The server offers StartTLS, but the app still connects in plain text."
         }
         (Some("starttls" | "ldaps"), _) => "The app's connection to the directory is encrypted.",
+        (Some("ldapi"), _) => {
+            "The app reaches the directory over the local socket, which never crosses a network."
+        }
         _ => "Whether the connection between the app and the directory is encrypted.",
     };
 
@@ -129,11 +138,14 @@ fn EncryptionTile() -> Element {
                                     }
                                 }
                                 p { class: INFO_PARA_CLASS,
-                                    "Both need a certificate on the server. In cn=config it is three attributes on cn=config itself:"
+                                    "Both need a certificate on the server. In cn=config it is three attributes on cn=config itself - on this server:"
                                 }
                                 pre { class: PRE_CLASS, "{SERVER_CONFIG}" }
                                 p { class: INFO_PARA_CLASS,
                                     "With those set, StartTLS appears on port 389 by itself. LDAPS also needs ldaps:/// in the addresses slapd listens on. The status light reports both, so the change shows in this app as soon as the server makes it."
+                                }
+                                p { class: INFO_PARA_CLASS,
+                                    "Here the certificate is not self-signed: a small certificate authority on this machine (/var/lib/local-ca) signs it, and the same CA signs GLPI's. A client then trusts one file, ca.pem, and the server certificate can be renewed without touching any client. On NixOS it is all declared in openldap.nix and local-ca.nix and re-issued automatically before it expires. TLS is offered, not required, so a client that connects in plain text still can - until the server is given olcSecurity: tls=1."
                                 }
                                 p { class: INFO_PARA_CLASS,
                                     a {
@@ -162,7 +174,10 @@ fn EncryptionTile() -> Element {
                                     "With StartTLS set and a server that cannot do it, the app fails with the server's reason rather than quietly falling back to plain text. The health check, the schema reads and the status light all connect the same way."
                                 }
                                 p { class: INFO_PARA_CLASS,
-                                    "The certificate must chain to a CA this machine already trusts. A lab CA of your own has to be added to the system's trust store first - there is no setting for a separate CA file yet - or checking turned off with LDAP_APP_TLS_NO_VERIFY=1."
+                                    "The certificate must chain to a CA the app trusts: the system's, plus the ones in LDAP_APP_CA_FILE - here /var/lib/local-ca/ca.pem. A CA file and LDAP_APP_TLS_NO_VERIFY=1 contradict each other, and the app refuses to start with both."
+                                }
+                                p { class: INFO_PARA_CLASS,
+                                    "The status light watches this: an unencrypted connection turns it red, and encryption without a certificate check turns it yellow. The local socket (ldapi://) counts as safe, since it never leaves the machine."
                                 }
                             }
                         }
