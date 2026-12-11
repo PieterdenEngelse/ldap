@@ -28,6 +28,8 @@ pub struct Health {
     pub connection: Option<String>,
     /// False when LDAP_APP_TLS_NO_VERIFY accepts any certificate.
     pub tls_verify: Option<bool>,
+    /// True when the backend answering is the one systemd started.
+    pub systemd: Option<bool>,
 }
 
 /// A 502 still carries a Health body with the server's error in it, so the
@@ -218,4 +220,35 @@ pub struct RootDse {
 
 pub async fn root_dse() -> Result<RootDseResponse, String> {
     get_json("/api/root-dse").await
+}
+
+/// POST /api/service/run/{id}. Mirrors the backend's `service::Ran`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Ran {
+    pub command: Option<String>,
+    /// "done", "failed" or "started".
+    pub state: Option<String>,
+    pub exit: Option<i32>,
+    #[serde(default)]
+    pub output: String,
+    /// Set instead of the rest when the backend refused the request.
+    pub error: Option<String>,
+}
+
+/// Run one of the systemd tile's commands. The header is what the backend
+/// checks to tell this page from a cross-site form post.
+pub async fn run_service(id: &str) -> Result<Ran, String> {
+    let path = format!("/api/service/run/{id}");
+    let res = reqwest::Client::new()
+        .post(api_url(&path))
+        .header("X-Ldap-App", "run")
+        .send()
+        .await
+        .map_err(|e| format!("backend not reachable: {e}"))?;
+    let status = res.status();
+    let body = res.text().await.unwrap_or_default();
+    serde_json::from_str::<Ran>(&body).map_err(|_| {
+        let body: String = body.trim().chars().take(200).collect();
+        format!("{path} answered {status}: {body}")
+    })
 }

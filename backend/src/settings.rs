@@ -52,6 +52,12 @@ pub const SETTINGS: &[Setting] = &[
         default: None,
         help: "PEM file of extra CA certificates to trust for ldaps:// and StartTLS, on top of the system's - e.g. /var/lib/local-ca/ca.pem, the CA that signs this box's slapd certificate.",
     },
+    Setting {
+        name: "LDAP_APP_REPO_DIR",
+        // The checkout the binary was built from - where `just deploy` runs.
+        default: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/..")),
+        help: "The repository the Home page's just deploy and just install-service run in.",
+    },
 ];
 
 /// The value of a registered setting: the environment, else its default.

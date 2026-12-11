@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
-    routing::get,
+    http::{HeaderMap, StatusCode},
+    routing::{get, post},
     Json, Router,
 };
 use serde_json::{json, Value};
@@ -23,6 +23,7 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/status-log/{status}", get(status_log))
         .route("/api/schema-stats", get(schema_stats))
         .route("/api/root-dse", get(root_dse))
+        .route("/api/service/run/{id}", post(run_service))
         .with_state(cfg.clone());
 
     match &cfg.static_dir {
@@ -53,6 +54,9 @@ async fn health(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
     };
     v["connection"] = json!(cfg.connection_mode());
     v["tls_verify"] = json!(!cfg.tls_no_verify);
+    // systemd sets INVOCATION_ID for every unit it starts, so this tells the
+    // installed service apart from a `just run` or `cargo run` in a shell.
+    v["systemd"] = json!(std::env::var_os("INVOCATION_ID").is_some());
     (code, Json(v))
 }
 
@@ -99,6 +103,47 @@ async fn root_dse(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
             Json(json!({ "ldap": "error", "url": cfg.ldap_url, "error": format!("{e:#}") })),
         ),
     }
+}
+
+/// Run one command of the Home page's systemd tile (see `service`).
+///
+/// Changes things on this machine, so a plain cross-site form post must not
+/// reach it: the X-Ldap-App header makes any other site's request a CORS
+/// preflight this server never approves, and an Origin, when sent, must be
+/// this machine.
+async fn run_service(headers: HeaderMap, Path(id): Path<String>) -> (StatusCode, Json<Value>) {
+    if headers.get("x-ldap-app").and_then(|v| v.to_str().ok()) != Some("run") {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "missing X-Ldap-App: run" })),
+        );
+    }
+    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
+        if !is_local_origin(origin) {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "error": format!("origin {origin} is not this machine") })),
+            );
+        }
+    }
+    match crate::service::run(&id).await {
+        Ok(r) => (StatusCode::OK, Json(json!(r))),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({ "error": e }))),
+    }
+}
+
+/// http(s)://localhost, 127.0.0.1 or [::1], any port.
+fn is_local_origin(origin: &str) -> bool {
+    let rest = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+        .unwrap_or("");
+    let host = if let Some(v6) = rest.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        rest.split(':').next().unwrap_or("")
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
 }
 
 /// Every anonymous check on the directory server, for the header's status
@@ -151,6 +196,16 @@ mod tests {
 
     /// Nothing listens on port 1, so this is the unreachable case: 502 with
     /// a message, never 200 with nothing.
+    #[test]
+    fn local_origins() {
+        assert!(is_local_origin("http://localhost:8199"));
+        assert!(is_local_origin("http://127.0.0.1:3300"));
+        assert!(is_local_origin("http://[::1]:3300"));
+        assert!(!is_local_origin("https://evil.example"));
+        assert!(!is_local_origin("http://localhost.evil.example"));
+        assert!(!is_local_origin("null"));
+    }
+
     #[tokio::test]
     async fn unreachable_directory_is_502() {
         let cfg = Arc::new(Config {

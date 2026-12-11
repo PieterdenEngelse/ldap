@@ -113,7 +113,7 @@ pub fn InfoButton(
                 div {
                     // whitespace-normal: a parent such as .stat-title may be
                     // nowrap, and it inherits through position: fixed.
-                    class: if wide { "max-h-full w-full max-w-none overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-normal shadow-2xl" },
+                    class: if wide { "max-h-full w-full max-w-none overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" },
                     onclick: move |e: Event<MouseData>| e.stop_propagation(),
                     div { class: "mb-3 flex items-start justify-between gap-3",
                         h3 { class: "text-base font-semibold", "{title}" }
