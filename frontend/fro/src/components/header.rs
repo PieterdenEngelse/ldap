@@ -1,12 +1,16 @@
 use crate::app::Route;
-use crate::components::ThemeToggle;
+use crate::components::{StatusLight, ThemeToggle};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 
 #[component]
 pub fn Header() -> Element {
     rsx! {
-        header { class: "navbar sticky top-0 z-10 border-b border-base-300 bg-base-100 px-4",
+        // min-h-0 py-1.5: daisyUI's navbar holds 4rem whatever it contains;
+        // this sizes the bar to its tallest item, the 2rem theme button.
+        header { class: "navbar sticky top-0 z-10 min-h-0 border-b border-base-300 bg-base-100 px-4 py-1.5",
+            // Three columns: both flanks flex-1, so the status light in the
+            // middle sits at the true centre whatever the flanks hold.
             div { class: "flex flex-1 items-center gap-3",
                 Link { class: "text-lg font-semibold", to: Route::Home {}, "LDAP" }
                 nav { class: "ml-6 flex gap-4",
@@ -14,8 +18,9 @@ pub fn Header() -> Element {
                     Link { class: "link link-hover", to: Route::Schema {}, "Schema" }
                 }
             }
+            div { class: "flex flex-none items-center justify-center", StatusLight {} }
             // Right flank: justify-end keeps its contents against the edge.
-            div { class: "flex items-center justify-end gap-1", ThemeToggle {} }
+            div { class: "flex flex-1 items-center justify-end gap-3", ThemeToggle {} }
         }
     }
 }

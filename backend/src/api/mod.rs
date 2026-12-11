@@ -14,6 +14,7 @@ pub fn router(cfg: AppState) -> Router {
     let api = Router::new()
         .route("/api/health", get(health))
         .route("/api/object-classes", get(object_classes))
+        .route("/api/status", get(status))
         .with_state(cfg.clone());
 
     match &cfg.static_dir {
@@ -55,6 +56,19 @@ async fn object_classes(State(cfg): State<AppState>) -> (StatusCode, Json<Value>
             Json(json!({ "ldap": "error", "url": cfg.ldap_url, "error": format!("{e:#}") })),
         ),
     }
+}
+
+/// Every anonymous check on the directory server, for the header's status
+/// light. 502 when the server could not be reached or read at all, with the
+/// checks still in the body, so the light can say which step failed.
+async fn status(State(cfg): State<AppState>) -> (StatusCode, Json<Value>) {
+    let s = crate::status::run(&cfg.ldap_url).await;
+    let code = if s.unreachable() {
+        StatusCode::BAD_GATEWAY
+    } else {
+        StatusCode::OK
+    };
+    (code, Json(json!(s)))
 }
 
 #[cfg(test)]

@@ -8,12 +8,14 @@
 //! definition exactly as the server sent it. Same data as the Object classes
 //! page (`/api/object-classes`).
 use crate::api::{self, ObjectClass};
+use crate::components::{InfoButton, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 use std::collections::{HashMap, HashSet};
 
-/// OpenLDAP's own classes - olc* configure the server, audit* are the access
-/// log. Hidden by default: they are most of the schema and none of them can
-/// be put on a directory entry.
+/// OpenLDAP's own classes - olc* are the entries under cn=config, audit* the
+/// access log's entries in its own database. Hidden by default: they are
+/// close to half the schema and none is used in the data tree. They ARE
+/// entries, just not in the tree the user's data lives in.
 fn is_server_internal(c: &ObjectClass) -> bool {
     let n = c.name.as_deref().unwrap_or("");
     n.starts_with("olc") || n.starts_with("audit")
@@ -178,9 +180,30 @@ pub fn Schema() -> Element {
 
     rsx! {
         h1 { class: "mb-2 text-2xl font-semibold", "Schema" }
-        p { class: "mb-4 max-w-3xl text-sm text-base-content/80",
-            "How the server's object classes relate: each line joins a class to the class it builds on (SUP), from top on the left. "
-            "An entry of a class must also satisfy every class it builds on. Click a class to see its chain, its attributes and its definition."
+        p { class: "mb-4 text-sm text-base-content/80",
+            "How the server's object classes relate: each line joins a class to the class it builds on ("
+            InfoButton {
+                title: "SUP",
+                label: "SUP".to_string(),
+                body: "SUP names a class's superclass: the class it builds on. A class inherits everything its superclass requires and allows, so an entry of inetOrgPerson must also satisfy organizationalPerson, person and top.\n\nEvery class except top has one; a class whose definition leaves SUP out still builds on top.",
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4512#section-2.4",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4512 §2.4: object classes and how they inherit from a superclass"
+                    }
+                }
+            }
+            "), from top on the left. "
+            "Click a class to see its chain, its attributes and its definition."
+        }
+        p { class: "mb-4 text-sm text-base-content/80",
+            span { class: "font-medium text-base-content", "An entry of a class must also satisfy every class it builds on. " }
+            "A class's own MUST and MAY lists are only part of the story: an entry gets the MUST and MAY attributes of every class in its chain up to top, added together. "
+            "Take inetOrgPerson, which builds on organizationalPerson, then person, then top. inetOrgPerson itself requires nothing, but person requires cn and sn, and top requires objectClass - "
+            "so an inetOrgPerson entry without a cn is refused. It may hold any attribute that any of the four allows."
         }
         // Loading, backend unreachable, directory error, empty and loaded are
         // distinct states - an unreachable server never draws as an empty graph.
@@ -218,18 +241,46 @@ fn Loaded(
     let lay = layout(shown);
     let sel = selected().and_then(|s| lay.find(&s));
 
+    let total = classes.len();
     rsx! {
-        div { class: "mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm",
-            span { class: "font-medium", "{count} classes" }
-            label { class: "flex cursor-pointer items-center gap-2",
-                input {
-                    r#type: "checkbox",
-                    class: "checkbox checkbox-sm",
-                    checked: show_internal(),
-                    onchange: move |e| show_internal.set(e.checked()),
-                }
-                "Include the server's own classes (olc…, audit… - {internal})"
+        // First on the page, above the note that explains it: the one choice
+        // that changes what the graph contains.
+        label { class: "mb-3 flex w-fit cursor-pointer items-center gap-3 text-sm",
+            input {
+                r#type: "checkbox",
+                class: "toggle toggle-primary",
+                checked: show_internal(),
+                onchange: move |e| show_internal.set(e.checked()),
             }
+            span { class: "font-medium",
+                if show_internal() {
+                    "Showing all {total} classes"
+                } else {
+                    "Show all {total} classes, including the server's own {internal}"
+                }
+            }
+        }
+        div { class: "mb-3 rounded-box border border-base-content/15 bg-base-100 p-3 text-sm text-base-content/80",
+            p {
+                span { class: "font-medium text-base-content", "The server's own classes are hidden by default. " }
+                "{internal} of the {total} classes describe the server, not your data:"
+            }
+            ul { class: "mt-1 list-inside list-disc",
+                li {
+                    span { class: "font-mono text-red-orange", "olc…" }
+                    " classes are for the entries under cn=config, where OpenLDAP keeps its own configuration."
+                }
+                li {
+                    span { class: "font-mono text-red-orange", "audit…" }
+                    " classes describe the change log the access-log feature writes, in a separate log database."
+                }
+            }
+            p { class: "mt-1",
+                "Neither is used on entries in your data tree (people, groups, units). Showing them would nearly double the graph. The toggle above shows them."
+            }
+        }
+        div { class: "mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm",
+            span { class: "font-medium", "{count} classes in the graph" }
             Legend {}
         }
         div { class: "flex flex-col items-start gap-4 lg:flex-row",

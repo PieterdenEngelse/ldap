@@ -21,6 +21,8 @@ pub fn ThemeToggle() -> Element {
         button {
             // btn-sm, not btn-xs: this box is driven by a touchpad, where a
             // small target costs a second attempt.
+            // The icon is h-7 of the button's 2rem, as large as it gets
+            // without the button - and so the header - growing.
             class: "btn btn-ghost btn-sm btn-square shrink-0",
             title: "{label}",
             aria_label: "{label}",
@@ -35,9 +37,9 @@ pub fn ThemeToggle() -> Element {
                     view_box: "0 0 24 24",
                     fill: "none",
                     stroke: "currentColor",
-                    stroke_width: "2",
+                    stroke_width: "1.75",
                     stroke_linecap: "round",
-                    class: "h-4 w-4",
+                    class: "h-7 w-7",
                     circle { cx: "12", cy: "12", r: "4" }
                     path { d: "M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" }
                 }
@@ -48,10 +50,10 @@ pub fn ThemeToggle() -> Element {
                     view_box: "0 0 24 24",
                     fill: "none",
                     stroke: "currentColor",
-                    stroke_width: "2",
+                    stroke_width: "1.75",
                     stroke_linecap: "round",
                     stroke_linejoin: "round",
-                    class: "h-4 w-4",
+                    class: "h-7 w-7",
                     path { d: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" }
                 }
             }

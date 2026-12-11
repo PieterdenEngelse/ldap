@@ -109,3 +109,25 @@ pub struct ObjectClass {
 pub async fn object_classes() -> Result<ObjectClasses, String> {
     get_json("/api/object-classes").await
 }
+
+/// GET /api/status. Mirrors the backend's `status::Status` - change the two
+/// together. A 502 still carries the checks, saying which step failed.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Status {
+    pub overall: Option<String>,
+    pub url: Option<String>,
+    #[serde(default)]
+    pub checks: Vec<StatusCheck>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct StatusCheck {
+    pub name: Option<String>,
+    pub state: Option<String>,
+    pub detail: Option<String>,
+    pub ms: Option<u64>,
+}
+
+pub async fn status() -> Result<Status, String> {
+    get_json("/api/status").await
+}

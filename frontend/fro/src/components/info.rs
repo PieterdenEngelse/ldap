@@ -45,19 +45,34 @@ pub const INFO_PARA_CLASS: &str = "mt-3 text-sm leading-relaxed text-base-conten
 /// inside running text, which can then open its own modal, even from inside
 /// another one. `wide` lets a long modal use a large screen's width; a short
 /// one stays narrow so its lines do not run across the whole screen.
+///
+/// `trigger` replaces both with any markup - the header's status light is a
+/// coloured dot that opens its details this way - and `trigger_title` is its
+/// hover text.
 #[component]
 pub fn InfoButton(
     title: String,
     #[props(default)] body: String,
     #[props(default)] label: Option<String>,
     #[props(default)] wide: bool,
+    #[props(default)] trigger: Option<Element>,
+    #[props(default)] trigger_title: Option<String>,
     #[props(default)] children: Element,
 ) -> Element {
     let mut open = use_signal(|| false);
 
     rsx! {
-        match label {
-            Some(l) => rsx! {
+        match (trigger, label) {
+            (Some(t), _) => rsx! {
+                button {
+                    class: "flex cursor-pointer items-center",
+                    title: trigger_title.unwrap_or_default(),
+                    aria_label: "{title}",
+                    onclick: move |_| open.set(true),
+                    {t}
+                }
+            },
+            (None, Some(l)) => rsx! {
                 button {
                     class: "link link-primary",
                     aria_label: "What \"{title}\" is",
@@ -65,7 +80,7 @@ pub fn InfoButton(
                     "{l}"
                 }
             },
-            None => rsx! {
+            (None, None) => rsx! {
                 button {
                     class: "{PARAM_ICON_BUTTON_CLASS}",
                     style: "{PARAM_ICON_BUTTON_STYLE}",

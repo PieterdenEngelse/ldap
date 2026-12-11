@@ -6,14 +6,14 @@ use dioxus_router::Link;
 #[component]
 pub fn Concept() -> Element {
     rsx! {
-        h1 { class: "mb-4 text-2xl font-semibold", "Concept" }
-        ul { class: "list-inside list-disc",
-            li {
+        // Title and topics on one line; the topics wrap under each other only
+        // when the window is too narrow to hold them side by side.
+        div { class: "mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-2",
+            h1 { class: "text-2xl font-semibold", "Concept" }
+            nav { class: "flex flex-wrap items-baseline gap-x-6 gap-y-2",
                 Link { class: "link link-primary", to: Route::TextFormat {},
                     "Representing directory data in text format"
                 }
-            }
-            li {
                 Link { class: "link link-primary", to: Route::ObjectClasses {}, "Object classes" }
             }
         }

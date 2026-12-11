@@ -1,6 +1,7 @@
 //! Concept: every object class the server has loaded, read live from its
 //! subschema entry - so the page follows the schema when it changes.
 use crate::api::{self, ObjectClass};
+use crate::components::{InfoButton, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 
 /// What a class is for, judged by OpenLDAP's naming: olc* describe the
@@ -17,11 +18,7 @@ fn purpose(c: &ObjectClass) -> usize {
     }
 }
 
-const PURPOSES: [&str; 3] = [
-    "Directory entries",
-    "Server configuration (olc…)",
-    "Access log (audit…)",
-];
+const PURPOSES: [&str; 3] = ["Directory entries", "Server configuration", "Access log"];
 const KINDS: [&str; 3] = ["STRUCTURAL", "AUXILIARY", "ABSTRACT"];
 
 #[component]
@@ -30,9 +27,25 @@ pub fn ObjectClasses() -> Element {
 
     rsx! {
         h1 { class: "mb-2 text-2xl font-semibold", "Object classes" }
-        p { class: "mb-4 max-w-3xl text-sm text-base-content/80",
-            "An object class says what kind of entry something is, and so which attributes it must (MUST) and may (MAY) have. "
-            "Structural classes say what an entry is, auxiliary ones add attributes on top, abstract ones are bases other classes build on (SUP). "
+        p { class: "mb-4 text-sm text-base-content/80",
+            "An "
+            InfoButton {
+                title: "Object",
+                label: "object".to_string(),
+                body: "An object is an entry: one record in the directory standing for one real thing, such as a person, a group or a printer. It has a name (its DN, its place in the tree) and attributes (cn: John Doe), and nothing else: no behaviour, only data.\n\nIts object classes are its types. One structural class says what it is; auxiliary classes add traits, so one entry can be both a person and a Unix account.",
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4512#section-2",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4512 §2: the LDAP model of entries, attributes and object classes"
+                    }
+                }
+            }
+            " class says what kind of entry something is, and so which attributes it must (MUST) and may (MAY) have. "
+            "Structural classes say what an entry is, auxiliary ones add attributes on top, abstract ones are bases other classes build on. "
+            "SUP, short for superior, names the class a class builds on: it inherits that class's MUST and MAY attributes, so inetOrgPerson, whose SUP is organizationalPerson, which builds on person, needs cn and sn because person does. Every chain ends at top, the abstract class every class comes from. "
             "This is every class the server has loaded, read from its schema."
         }
         // Loading, backend unreachable, directory error and the list are
