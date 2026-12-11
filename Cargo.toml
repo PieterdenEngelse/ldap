@@ -1,0 +1,49 @@
+[workspace]
+# Same shape as glpi-inv (and RERAG before it): a backend, a Dioxus frontend
+# under frontend/, and a CLI under tools/.
+members = [
+    "backend",
+    "frontend/fro",
+    "tools/ldap-cli",
+]
+# `cargo build` at the root builds the backend only. The frontend is a wasm
+# target and is built by `dx`, which the Justfile drives - building it as part
+# of a host-target workspace build would try to link wasm into a native binary.
+default-members = ["backend"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["pde"]
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+
+# Kept small for the same reason as glpi-inv: this box has 7.6 GB.
+[profile.dev]
+opt-level = 0
+debug = 1
+split-debuginfo = "packed"
+incremental = false
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+# What `just deploy` builds: release, but fast to rebuild (thin LTO, 16
+# codegen units, incremental). Copied from glpi-inv, where it took the
+# backend from 85 s to 58 s and the frontend from 186 s to 51 s.
+[profile.deploy]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+incremental = true

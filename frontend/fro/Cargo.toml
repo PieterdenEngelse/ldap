@@ -1,0 +1,23 @@
+[package]
+name = "ldap-frontend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ldap - Dioxus web UI"
+
+[dependencies]
+# PINNED with `=` to the exact dioxus-cli version in flake.nix: dx refuses a
+# dioxus crate whose version differs from its own. Bump both together.
+dioxus = { version = "=0.7.9", features = ["web"] }
+# Caret, not `=`: it must track its own macro crate (see glpi-inv's
+# frontend Cargo.toml for the runtime breakage an exact pin caused).
+dioxus-router = { version = "0.7" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# On wasm32 this is the browser's fetch. No default features: the native TLS
+# stack cannot link for wasm.
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+# window.location.origin - reqwest on wasm cannot take a relative URL and
+# fails with a bare "builder error" - and the theme: data-theme on <html>
+# plus the remembered choice in localStorage (theme.rs).
+web-sys = { version = "0.3", features = ["Window", "Location", "Document", "Element", "Storage"] }

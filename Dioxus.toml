@@ -1,0 +1,29 @@
+# Dioxus 0.7, for the CLI pinned in flake.nix (dioxus-cli 0.7.9).
+[application]
+name = "ldap"
+
+[web.app]
+title = "LDAP"
+
+[web.watcher]
+watch_path = ["frontend/fro/src", "frontend/fro/assets"]
+reload_html = true
+
+# Both tables are required: [web.resource] without [web.resource.dev] fails
+# with `missing field \`dev\``.
+[web.resource]
+style = []
+script = []
+
+[web.resource.dev]
+style = []
+script = []
+
+[web.wasm_opt]
+level = "z"
+
+# api.rs builds URLs from the page's own origin, which under `dx serve` is
+# the dev server. Forwarding /api to the backend keeps it same-origin, so the
+# dev server behaves like the deployed bundle. The backend must be running.
+[[web.proxy]]
+backend = "http://127.0.0.1:3300/api"

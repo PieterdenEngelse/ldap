@@ -1,0 +1,15 @@
+[package]
+name = "ldap-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Probe the directory server from a terminal, bypassing the backend and the browser"
+
+[[bin]]
+name = "ldap-cli"
+path = "src/main.rs"
+
+[dependencies]
+ldap-backend = { path = "../../backend" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+anyhow = { workspace = true }

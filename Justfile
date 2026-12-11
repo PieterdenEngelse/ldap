@@ -1,0 +1,84 @@
+# The one definition of every command for this project, as in glpi-inv.
+# If a command is worth running twice, it belongs here.
+#
+# `just` lives in the dev shell, so from outside:
+#   nix develop --command just <recipe>
+
+default: build
+
+# Build the backend. The frontend is wasm and is built by dx, never by a
+# host-target cargo build.
+build:
+    cargo build
+
+build-release:
+    cargo build --release
+
+# Dev server with hot reload on :8199. Needs the backend running (`just run`):
+# Dioxus.toml forwards /api to 127.0.0.1:3300.
+dev-frontend: css-build
+    dx serve --package ldap-frontend --port 8199
+
+# Regenerate the Tailwind/daisyUI stylesheet. Installs the npm tree if absent.
+css-build:
+    cd frontend/fro && [ -d node_modules ] || npm install --no-audit --no-fund
+    cd frontend/fro && npm run css:build
+
+# Build the wasm bundle. css-build first: class names live in the .rs files,
+# so a component edit can make output.css stale without touching any CSS.
+build-frontend: css-build
+    dx build --package ldap-frontend
+
+build-frontend-release: css-build
+    dx build --release --package ldap-frontend
+
+# Build the backend with the deploy profile.
+build-deploy:
+    cargo build --profile deploy
+
+# Build the wasm bundle with the deploy profile.
+build-frontend-deploy: css-build
+    dx build --release --profile deploy --package ldap-frontend
+
+# Run the backend on :3300.
+run:
+    cargo run
+
+# Read the root DSE straight from the server - "is it the directory or us".
+probe url="":
+    cargo run -p ldap-cli -- {{url}}
+
+fmt:
+    cargo fmt --all
+
+# Fast checks.
+gate:
+    cargo fmt --all -- --check
+    cargo test
+
+# The above plus clippy. The frontend needs its own line: default-members is
+# the backend and the frontend is wasm, so a root clippy never compiles it.
+gate-rust: gate
+    cargo clippy --all-targets -- -D warnings
+    cargo clippy -p ldap-frontend --target wasm32-unknown-unknown -- -D warnings
+
+# Install binary + bundle to ~/.local/lib/ldap and restart the user service.
+# A copy, not a symlink into target/, so `just clean` cannot reach what runs.
+# Binary renamed into place (writing over a running binary is ETXTBSY), then
+# restart, then the bundle swapped by rotation - see glpi-inv's deploy for
+# why that order.
+deploy: build-deploy build-frontend-deploy
+    mkdir -p ~/.local/lib/ldap
+    cp target/deploy/ldap-backend ~/.local/lib/ldap/.backend.new
+    mv -f ~/.local/lib/ldap/.backend.new ~/.local/lib/ldap/ldap-backend
+    rm -rf ~/.local/lib/ldap/web.new
+    cp -r target/dx/ldap-frontend/release/web/public ~/.local/lib/ldap/web.new
+    systemctl --user restart ldap.service
+    rm -rf ~/.local/lib/ldap/web.old
+    if [ -d ~/.local/lib/ldap/web ]; then mv ~/.local/lib/ldap/web ~/.local/lib/ldap/web.old; fi
+    mv ~/.local/lib/ldap/web.new ~/.local/lib/ldap/web
+    rm -rf ~/.local/lib/ldap/web.old
+
+clean:
+    cargo clean
+    rm -rf frontend/fro/dist

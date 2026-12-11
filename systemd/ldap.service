@@ -1,0 +1,21 @@
+# User unit: install to ~/.config/systemd/user/. Settings go in
+# ~/.config/ldap/env (chmod 600), generated with
+#   ldap-backend print-env-template > ~/.config/ldap/env
+# and must set LDAP_APP_STATIC_DIR=%h/.local/lib/ldap/web for the page.
+#
+# ExecStart points at the installed copy `just deploy` makes, never into
+# target/, which `cargo clean` deletes.
+[Unit]
+Description=ldap backend (loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/ldap/env
+ExecStart=%h/.local/lib/ldap/ldap-backend
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

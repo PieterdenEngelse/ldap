@@ -1,0 +1,32 @@
+[package]
+name = "ldap-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ldap - axum backend serving the API and the Dioxus bundle"
+
+[[bin]]
+name = "ldap-backend"
+path = "src/main.rs"
+
+[lib]
+name = "ldap_backend"
+path = "src/lib.rs"
+
+[dependencies]
+# axum, matching glpi-inv, nixdash and the GLPI engine: one HTTP idiom.
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.7", features = ["trace", "fs"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# No TLS features: slapd listens on loopback only, and the TLS stacks pull in
+# C code (native-tls) or a second rustls. Same choice as glpi-inv's auth.rs.
+ldap3 = { version = "0.12.1", default-features = false }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Scan only the Rust sources for class names: Tailwind walking a large tree
+   is what runs Node out of memory on this box. Relative to this file. */
+@source "../../src/**/*.rs";
+
+/* Dark by default, light by explicit choice. Use daisyUI's semantic tokens
+   (base-100/200/300, base-content, primary) rather than fixed greys, so both
+   themes stay legible. */
+@plugin "daisyui" {
+  themes: dark --default, light;
+}
+
+/* Red-orange, copied from glpi-inv so the two apps match: a lead-in term in
+   an info dialog. daisyUI has no such hue (error is red, warning amber). The
+   bare rule is the DARK value because dark applies when no data-theme is set;
+   light is the explicit override. */
+.text-red-orange {
+  color: oklch(74% 0.16 48);
+}
+
+[data-theme="light"] .text-red-orange {
+  color: oklch(50% 0.18 45);
+}
