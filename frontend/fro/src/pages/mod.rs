@@ -1,9 +1,11 @@
+mod authorisation;
 mod concept;
 mod home;
 mod not_found;
 mod object_classes;
 mod schema;
 mod security;
+mod security_diagram;
 mod text_format;
 
 pub use concept::Concept;

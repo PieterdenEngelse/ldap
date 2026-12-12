@@ -8,6 +8,61 @@ pub fn Home() -> Element {
     let health = use_resource(api::health);
 
     rsx! {
+        p { class: "mb-4 text-sm text-base-content/80",
+            "LDAP (Lightweight "
+            InfoButton {
+                title: "Directory",
+                label: "Directory".to_string(),
+                body: "A directory is a database built for looking things up: people, groups, computers, printers - who and what exists in an organisation, and how to reach it. Like a telephone directory, it is read far more often than it is changed.\n\nIts entries sit in a tree, each named by its place in it (uid=jdoe,ou=people,dc=example,dc=local), and each holds attributes - a name, a mail address, a password hash - whose kinds the schema defines. Many programs share one directory, so a person exists once and logs in everywhere with the same account.\n\nUnlike a relational database it has no joins and no transactions across entries; in exchange, searches are fast and the tree can be copied to other servers.",
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4512#section-1",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4512 §1: the directory and its information model"
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium", "Directory or directories? " }
+                    "Both. English puts a noun used to describe another noun in the singular, even when it means many: a bookstore sells many books, a shoe shop many shoes. So a Directory Access Protocol is a protocol for accessing directories - and there are many: OpenLDAP, Active Directory and 389-ds each hold their own, and one server can hold several trees, its naming contexts (below, in the healthcheck)."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The singular also has a history: LDAP is the lightweight version of X.500, which imagined one worldwide Directory, a global telephone book in which every organisation held its own branch. That single Directory never came about."
+                }
+            }
+            " Access Protocol) is "
+            InfoButton {
+                title: "Connection-oriented",
+                label: "connection-oriented".to_string(),
+                body: "A client first opens a connection to the server - TCP, on port 389 (636 for ldaps), or the local socket - and keeps it open for as long as it works. Everything that follows happens on that one connection: who you logged in as (the bind) and whether it was upgraded to TLS (StartTLS) belong to the connection, not to each request. Close it and both are gone; the next connection starts anonymous and unencrypted again.\n\nHTTP is the contrast: each request stands on its own and has to carry its credentials every time.",
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4511#section-5",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4511 §5: LDAP over TCP, one protocol connection per transport connection"
+                    }
+                }
+            }
+            " and "
+            InfoButton {
+                title: "Message-based",
+                label: "message-based".to_string(),
+                body: "Client and server talk in messages: each request (bind, search, add, modify, delete, …) is one LDAPMessage with a message ID the client chooses, and every answer carries the same ID. A search answers with several messages - one per entry found, then one with the result code.\n\nBecause the ID ties answer to request, a client need not wait: it can send several requests on one connection and match the answers as they come, in any order, or abandon one by its ID. The messages are binary, encoded in ASN.1 BER, not text.",
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4511#section-4.1.1",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4511 §4.1.1: the LDAPMessage envelope and its message ID"
+                    }
+                }
+            }
+            "."
+        }
         div { class: "flex flex-wrap items-start gap-4",
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",

@@ -1,6 +1,6 @@
 //! Concept: representing directory data in text format.
 use crate::api::{self, SchemaStats};
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 
 const PRE_CLASS: &str =
@@ -790,7 +790,8 @@ fn SchemaLink(name: &'static str) -> Element {
         _ => ("", "", ""),
     };
     rsx! {
-        InfoButton { title: "{name} schema", label: name.to_string(),
+        InfoButton { title: "{name} schema", label: name.to_string(), wide: true,
+            div { class: "max-w-3xl",
             p { class: "text-sm leading-relaxed text-base-content/80", "{what}" }
             if !rfc.is_empty() {
                 p { class: INFO_PARA_CLASS,
@@ -812,6 +813,8 @@ fn SchemaLink(name: &'static str) -> Element {
                     "{name}.ldif: the file as OpenLDAP ships it"
                 }
             }
+            }
+            WhereToFind { topic: "schema" }
         }
     }
 }
@@ -847,21 +850,24 @@ fn DseLink(name: &'static str) -> Element {
         _ => ("", "", "", ""),
     };
     rsx! {
-        InfoButton { title: "{name}", label: name.to_string(),
-            p { class: "text-sm leading-relaxed text-base-content/80", "{what}" }
-            p { class: INFO_PARA_CLASS, "{more}" }
-            if name == "root DSE" {
-                pre { class: PRE_CLASS, "{ROOT_DSE_READ}" }
-            }
-            p { class: INFO_PARA_CLASS,
-                a {
-                    class: "link link-primary",
-                    href: "{href}",
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                    "{link}"
+        InfoButton { title: "{name}", label: name.to_string(), wide: true,
+            div { class: "max-w-3xl",
+                p { class: "text-sm leading-relaxed text-base-content/80", "{what}" }
+                p { class: INFO_PARA_CLASS, "{more}" }
+                if name == "root DSE" {
+                    pre { class: PRE_CLASS, "{ROOT_DSE_READ}" }
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "{href}",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "{link}"
+                    }
                 }
             }
+            WhereToFind { topic: "dse" }
         }
     }
 }
@@ -1327,6 +1333,8 @@ fn ManLink(name: &'static str, #[props(default)] label: Option<&'static str>) ->
         InfoButton {
             title: "{label}",
             label: label.to_string(),
+            wide: true,
+            div { class: "max-w-3xl",
             // The description is a child, not `body`, so it renders through
             // the same path as the links below it.
             p { class: "text-sm leading-relaxed text-base-content/80", "{describe(label)}" }
@@ -1353,6 +1361,14 @@ fn ManLink(name: &'static str, #[props(default)] label: Option<&'static str>) ->
                     rel: "noopener noreferrer",
                     "OpenLDAP manual page: {name}"
                 }
+            }
+            }
+            WhereToFind {
+                topic: match name {
+                    "slapcat" => "slapcat",
+                    "ldif" => "ldif",
+                    _ => "ldap-tools",
+                },
             }
         }
     }
