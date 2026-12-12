@@ -471,9 +471,11 @@ fn SettingTile(
                             class: "select select-sm select-bordered mt-2 w-full font-mono text-xs",
                             value: "{text}",
                             onchange: move |e: Event<FormData>| text.set(e.value()),
-                            option { value: "", "(not set)" }
+                            // selected per option: a select's value alone is
+                            // not applied before its options exist.
+                            option { value: "", selected: text().is_empty(), "(not set)" }
                             for o in options.iter() {
-                                option { key: "{o}", value: "{o}", "{o}" }
+                                option { key: "{o}", value: "{o}", selected: text() == *o, "{o}" }
                             }
                         }
                     },

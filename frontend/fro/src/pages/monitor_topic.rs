@@ -498,16 +498,18 @@ fn MonitorTree() -> Element {
     let databases: Vec<(String, String)> = t
         .entries
         .iter()
+        // Direct children only: a database's overlays sit one level down.
         .filter(|e| {
-            e.dn()
-                .to_ascii_lowercase()
-                .ends_with(",cn=databases,cn=monitor")
+            let dn = e.dn().to_ascii_lowercase();
+            dn.ends_with(",cn=databases,cn=monitor") && dn.matches(',').count() == 2
         })
         .map(|e| {
-            (
-                e.first("monitoredInfo").unwrap_or_default(),
-                e.values("namingContexts").join(", "),
-            )
+            let mut ctx = e.values("namingContexts").join(", ");
+            let overlays = e.values("monitorOverlay");
+            if !overlays.is_empty() {
+                ctx.push_str(&format!(" · overlays {}", overlays.join(", ")));
+            }
+            (e.first("monitoredInfo").unwrap_or_default(), ctx)
         })
         .collect();
     rsx! {
