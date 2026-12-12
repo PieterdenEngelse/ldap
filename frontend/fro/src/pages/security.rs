@@ -3,6 +3,7 @@
 //!
 //! The Encryption tile describes this server as it is set up - the local CA
 //! and openldap.nix - so change it together with those.
+use super::authentication_diagram::AuthenticationDiagram;
 use super::authorisation::AuthorisationTile;
 use super::security_diagram::SecurityDiagram;
 use crate::api::{self, Health, Status};
@@ -132,7 +133,7 @@ type TermDef = (
 );
 
 /// Every term the Authentication modal links, each opening its own modal.
-const TERMS: [TermDef; 16] = [
+const TERMS: [TermDef; 17] = [
     (
         "bind",
         "Bind",
@@ -193,6 +194,13 @@ const TERMS: [TermDef; 16] = [
         "disclose",
         "Disclose",
         "The access level just above none. It lets nothing be read; it only lets the server admit that an entry exists.\n\nWithout it, a refused request is answered as if the entry were not there (noSuchObject), so nobody can map the tree by trying names and watching which ones come back with insufficient access. With it, the honest error is returned. Every higher level includes disclose.",
+        "https://www.openldap.org/software/man.cgi?query=slapd.access",
+        "slapd.access(5): access levels",
+    ),
+    (
+        "level",
+        "Access level",
+        "How much one identity may do with one entry or attribute, as the by clause of an access rule grants it. From least to most, each including those before it: none, disclose, auth, compare, search, read, write, manage.\n\nnone hides even that the entry exists; disclose admits it exists; auth lets a password be checked in a bind; compare answers yes or no to a value; search lets the attribute be used in a filter; read shows the values; write changes them; manage also allows what normal checks forbid, such as operational attributes.\n\nA level is not stored on the user: slapd works it out on every request, for each entry and attribute, and compares it with what the operation needs - read for a value returned, write for a change, auth for a bind.",
         "https://www.openldap.org/software/man.cgi?query=slapd.access",
         "slapd.access(5): access levels",
     ),
@@ -353,7 +361,7 @@ fn OlcAccessDetail() -> Element {
     rsx! {
         h4 { class: "mt-3 text-sm font-semibold", "Where the rules live" }
         p { class: INFO_PARA_CLASS,
-            "Each database has its own list. Here olcDatabase={{0}}config has one rule - root manages, nobody else sees anything - and olcDatabase={{1}}mdb, the data tree, has the three under the Authentication modal's last heading. Rules on olcDatabase={{-1}}frontend would be appended to every database's; this server has none."
+            "Each database has its own list. Here olcDatabase={{0}}config has one rule - root manages, nobody else sees anything - and olcDatabase={{1}}mdb, the data tree, has the three listed in the Authorisation modal, under On NixOS. Rules on olcDatabase={{-1}}frontend would be appended to every database's; this server has none."
         }
         p { class: INFO_PARA_CLASS,
             "A database with no olcAccess at all is not closed but open: the built-in default lets anyone read everything, and only olcRootDN write. So the first rule written is the one that starts restricting."
@@ -377,7 +385,7 @@ fn OlcAccessDetail() -> Element {
         }
         p { class: INFO_PARA_CLASS,
             span { class: "font-medium", "In this app: " }
-            "the Authentication modal's last heading, as a table copied from openldap.nix - not read live, because the app connects anonymously and cannot read cn=config."
+            "the Authorisation modal, under On NixOS, as a table copied from openldap.nix - not read live, because the app connects anonymously and cannot read cn=config."
         }
         h4 { class: "mt-4 text-sm font-semibold", "What a rule can apply to" }
         pre { class: PRE_CLASS, "{ACCESS_WHAT}" }
@@ -839,6 +847,7 @@ fn AuthenticationTile() -> Element {
                             }
                         }
                     }
+                    AuthenticationDiagram {}
                 }
                 p { class: "text-sm text-base-content/80", "{summary}" }
             }

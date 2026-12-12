@@ -1,15 +1,22 @@
+mod authentication_diagram;
 mod authorisation;
 mod concept;
+mod config;
+mod diagram;
 mod home;
+mod monitor;
 mod not_found;
 mod object_classes;
 mod schema;
 mod security;
 mod security_diagram;
 mod text_format;
+mod tile;
 
 pub use concept::Concept;
+pub use config::Config;
 pub use home::Home;
+pub use monitor::Monitor;
 pub use not_found::PageNotFound;
 pub use object_classes::ObjectClasses;
 pub use schema::Schema;

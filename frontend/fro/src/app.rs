@@ -3,7 +3,9 @@
 //! The backend serves this bundle with a ServeDir that falls back to
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
-use crate::pages::{Concept, Home, ObjectClasses, PageNotFound, Schema, Security, TextFormat};
+use crate::pages::{
+    Concept, Config, Home, Monitor, ObjectClasses, PageNotFound, Schema, Security, TextFormat,
+};
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
 
@@ -23,6 +25,10 @@ pub enum Route {
         Schema {},
         #[route("/security")]
         Security {},
+        #[route("/config")]
+        Config {},
+        #[route("/monitor")]
+        Monitor {},
     #[end_layout]
     // After the layout's end so an unknown path gets a 404, not a blank page.
     #[route("/:..segments")]

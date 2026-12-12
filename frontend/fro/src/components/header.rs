@@ -17,6 +17,8 @@ pub fn Header() -> Element {
                     Link { class: "link link-hover", to: Route::Concept {}, "Concept" }
                     Link { class: "link link-hover", to: Route::Schema {}, "Schema" }
                     Link { class: "link link-hover", to: Route::Security {}, "Security" }
+                    Link { class: "link link-hover", to: Route::Config {}, "Config" }
+                    Link { class: "link link-hover", to: Route::Monitor {}, "Monitor" }
                 }
             }
             div { class: "flex flex-none items-center justify-center", StatusLight {} }
