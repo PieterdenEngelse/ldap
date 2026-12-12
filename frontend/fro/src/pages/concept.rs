@@ -1,4 +1,5 @@
 //! Concepts: an index of background topics on LDAP.
+use super::performance::PerformanceTile;
 use crate::app::Route;
 use dioxus::prelude::*;
 use dioxus_router::Link;
@@ -15,7 +16,9 @@ pub fn Concept() -> Element {
                     "Representing directory data in text format"
                 }
                 Link { class: "link link-primary", to: Route::ObjectClasses {}, "Object classes" }
+                Link { class: "link link-primary", to: Route::DistributedDirectories {}, "Distributed Directories" }
             }
         }
+        div { class: "flex flex-wrap items-stretch gap-4", PerformanceTile {} }
     }
 }

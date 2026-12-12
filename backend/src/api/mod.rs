@@ -26,7 +26,10 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/service/run/{id}", post(run_service))
         .route("/api/admin/config", get(admin_config))
         .route("/api/admin/monitor", get(admin_monitor))
+        .route("/api/admin/schema-sources", get(admin_schema_sources))
         .route("/api/admin/slapd", get(admin_slapd))
+        .route("/api/admin/parts", get(admin_parts))
+        .route("/api/admin/app-log", get(admin_app_log))
         .with_state(cfg.clone());
 
     match &cfg.static_dir {
@@ -156,9 +159,25 @@ async fn admin_config(State(cfg): State<AppState>) -> Json<Value> {
     Json(json!(crate::admin::config_tree(&cfg).await))
 }
 
+/// Which loaded schema file defines which object classes; always 200, like
+/// admin_config.
+async fn admin_schema_sources(State(cfg): State<AppState>) -> Json<Value> {
+    Json(json!(crate::admin::schema_sources(&cfg).await))
+}
+
 /// cn=Monitor read with the admin identity; same shape as admin_config.
 async fn admin_monitor(State(cfg): State<AppState>) -> Json<Value> {
     Json(json!(crate::admin::monitor_tree(&cfg).await))
+}
+
+/// The app's own journal (its systemd user unit).
+async fn admin_app_log() -> Json<Value> {
+    Json(json!(crate::admin::app_log(200).await))
+}
+
+/// Where OpenLDAP's parts are on this machine, found live.
+async fn admin_parts(State(cfg): State<AppState>) -> Json<Value> {
+    Json(json!(crate::parts::parts(&cfg).await))
 }
 
 /// slapd's systemd unit and the end of its journal.

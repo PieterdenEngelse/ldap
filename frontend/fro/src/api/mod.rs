@@ -327,6 +327,73 @@ pub async fn admin_monitor() -> Result<AdminTree, String> {
     get_json("/api/admin/monitor").await
 }
 
+/// GET /api/admin/schema-sources: which loaded schema file defines which
+/// object classes. Mirrors admin::SchemaSources - change the two together.
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct SchemaSources {
+    #[serde(default)]
+    pub admin: AdminInfo,
+    #[serde(default)]
+    pub files: Vec<SchemaFile>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SchemaFile {
+    pub file: Option<String>,
+    pub order: Option<usize>,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    pub attribute_types: Option<usize>,
+}
+
+impl SchemaSources {
+    /// The file defining a class, by any of its names.
+    pub fn file_of(&self, names: &[String]) -> Option<&SchemaFile> {
+        self.files.iter().find(|f| {
+            f.classes
+                .iter()
+                .any(|c| names.iter().any(|n| n.eq_ignore_ascii_case(c)))
+        })
+    }
+}
+
+pub async fn admin_schema_sources() -> Result<SchemaSources, String> {
+    get_json("/api/admin/schema-sources").await
+}
+
 pub async fn admin_slapd() -> Result<Slapd, String> {
     get_json("/api/admin/slapd").await
+}
+
+/// One OpenLDAP part on the server's machine (backend: parts.rs).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Part {
+    pub part: Option<String>,
+    pub path: Option<String>,
+    pub resolved: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct Parts {
+    #[serde(default)]
+    pub parts: Vec<Part>,
+    pub error: Option<String>,
+}
+
+pub async fn admin_parts() -> Result<Parts, String> {
+    get_json("/api/admin/parts").await
+}
+
+/// This app's own journal (backend: admin.rs app_log).
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct AppLog {
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub lines: Vec<String>,
+    pub error: Option<String>,
+}
+
+pub async fn admin_app_log() -> Result<AppLog, String> {
+    get_json("/api/admin/app-log").await
 }

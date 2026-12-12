@@ -17,6 +17,9 @@ pub(super) const H4: &str = "mt-4 text-sm font-semibold first:mt-0";
 pub(super) fn Tile(
     title: &'static str,
     summary: String,
+    /// The summary with links in it; replaces `summary` on the card when set.
+    #[props(default)]
+    summary_el: Option<Element>,
     #[props(default)] wide: bool,
     /// The topic's own page: the title links to it.
     #[props(default)]
@@ -37,7 +40,10 @@ pub(super) fn Tile(
                     InfoButton { title: title.to_string(), wide, {children} }
                     {extra}
                 }
-                p { class: "text-sm text-base-content/80", "{summary}" }
+                match summary_el {
+                    Some(e) => rsx! { p { class: "text-sm text-base-content/80", {e} } },
+                    None => rsx! { p { class: "text-sm text-base-content/80", "{summary}" } },
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 //! Monitor: how to see what the directory server is doing - the app's own
 //! checks and their history, read live, and the server's service, log,
 //! cn=Monitor and database file, described as openldap.nix sets them up.
+use super::security::Term;
 use super::tile::{Tile, H4, PRE};
 use crate::api::{self, StatusLog};
 use crate::app::Route;
@@ -131,6 +132,7 @@ fn capitalised(s: &str) -> String {
 #[component]
 pub fn Monitor() -> Element {
     let status = use_resource(api::status);
+    let slapd = use_resource(api::admin_slapd);
     let healthy = use_resource(|| api::status_log("healthy"));
     let degraded = use_resource(|| api::status_log("degraded"));
     let unhealthy = use_resource(|| api::status_log("unhealthy"));
@@ -191,6 +193,21 @@ pub fn Monitor() -> Element {
         .iter()
         .filter_map(|(_, name, e, _)| e.as_ref().map(|(when, _)| (when.clone(), *name)))
         .max();
+    let perf = match &*slapd.read() {
+        Some(Ok(s)) if s.journal_error.is_none() && s.error.is_none() => {
+            Some(super::monitor_performance::analyse(&s.journal))
+        }
+        _ => None,
+    };
+    let perf_summary = match perf.as_ref().and_then(super::monitor_performance::median_p95) {
+        Some((med, p95)) => format!(
+            "Typical answer in {}, the slowest 1 in 20 over {} - from the last {} requests in slapd's log.",
+            super::monitor_performance::ms(med),
+            super::monitor_performance::ms(p95),
+            perf.as_ref().map_or(0, |p| p.timed.len())
+        ),
+        None => "How fast the server answers: response times, throughput and queueing, measured.".to_string(),
+    };
     let history_summary = match latest {
         Some((when, name)) => format!("The light last changed at {when}, to {name}."),
         None => "Each change of the status light, and why, kept per colour.".to_string(),
@@ -202,6 +219,20 @@ pub fn Monitor() -> Element {
             "How to see what the directory server is doing: the app's own checks and their history, live, and where the server itself reports."
         }
         div { class: "flex flex-wrap items-stretch gap-4",
+            Tile { title: "LDAP Performance", to: Route::MonitorTopic { topic: "performance".into() }, summary: perf_summary,
+                p { class: "text-sm leading-relaxed text-base-content/80",
+                    "How fast this server answers, measured on the server itself rather than explained: the Concept page's performance tile says what makes a directory fast or slow; this one shows the figures."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Response times come from slapd's own log: at olcLogLevel stats, OpenLDAP's default, every RESULT line carries etime - seconds from receiving the request to sending the answer - and qtime, the part of it spent waiting for a worker thread. Throughput and queueing come from cn=Monitor's counters, read twice to turn them into rates."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The title opens the live page: median and 95th-percentile response time, the same per kind of operation, operations and bytes per second, waiting requests, unindexed searches and the five slowest requests with what they asked."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "It needs the journal (the app on the same machine as slapd, the user allowed to read it) and, for rates, the admin identity reading cn=Monitor."
+                }
+            }
             Tile { title: "Status checks", to: Route::MonitorTopic { topic: "checks".into() }, summary: checks_summary, wide: true,
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "Every 10 seconds the backend makes these checks, without logging in, and the header's status light sums them up. A problem turns it yellow, a failure red; a finding describes the server and never changes the colour. Right now:"
@@ -354,6 +385,11 @@ pub fn Monitor() -> Element {
             }
             Tile { title: "Database size", to: Route::MonitorTopic { topic: "database-size".into() },
                 summary: "The data is one LMDB file, data.mdb, which may grow to 10 MiB - the default ceiling, since openldap.nix sets none.".to_string(),
+                summary_el: rsx! {
+                    "The data is one "
+                    Term { term: "lmdb", label: "LMDB" }
+                    " file, data.mdb, which may grow to 10 MiB - the default ceiling, since openldap.nix sets none."
+                },
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "All entries under dc=example,dc=local are in /var/lib/openldap/data/data.mdb, with a small lock.mdb beside it. The directory belongs to the openldap user, so looking needs sudo:"
                 }

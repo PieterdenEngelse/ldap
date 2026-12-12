@@ -14,7 +14,12 @@ const REFRESH_MS: u32 = 10_000;
 /// LMDB's page size on this kind of machine: the OS page, 4 KiB.
 const PAGE: f64 = 4096.0;
 
-pub(super) const TOPICS: [(&str, &str, &str); 6] = [
+pub(super) const TOPICS: [(&str, &str, &str); 7] = [
+    (
+        "performance",
+        "LDAP Performance",
+        "How fast this server answers, measured: response times from slapd's log, throughput and queueing from cn=Monitor.",
+    ),
     (
         "checks",
         "Status checks",
@@ -76,7 +81,7 @@ const OPERATIONS: [&str; 10] = [
 ];
 
 /// A signal that counts up every REFRESH_MS, for resources to re-read on.
-fn use_tick() -> Signal<u64> {
+pub(super) fn use_tick() -> Signal<u64> {
     let mut tick = use_signal(|| 0u64);
     use_future(move || async move {
         loop {
@@ -89,7 +94,7 @@ fn use_tick() -> Signal<u64> {
 
 /// A small tile: a title with its info button, then any content.
 #[component]
-fn Item(title: String, info: String, children: Element) -> Element {
+pub(super) fn Item(title: String, info: String, children: Element) -> Element {
     rsx! {
         div { class: "card w-full max-w-sm bg-base-100 shadow",
             div { class: "card-body gap-1 p-4",
@@ -105,7 +110,7 @@ fn Item(title: String, info: String, children: Element) -> Element {
 
 /// A big number under a label.
 #[component]
-fn Figure(value: String, #[props(default)] note: String) -> Element {
+pub(super) fn Figure(value: String, #[props(default)] note: String) -> Element {
     rsx! {
         div { class: "text-2xl font-semibold tabular-nums", "{value}" }
         if !note.is_empty() {
@@ -132,6 +137,7 @@ pub fn MonitorTopic(topic: String) -> Element {
             "service" => rsx! { Service {} },
             "log" => rsx! { Journal {} },
             "cn-monitor" => rsx! { MonitorTree {} },
+            "performance" => rsx! { super::monitor_performance::Performance {} },
             _ => rsx! { DatabaseSize {} },
         }
     }
@@ -420,7 +426,7 @@ fn Journal() -> Element {
 }
 
 /// The first counter-like value of a cn=Monitor entry.
-fn mval(t: &AdminTree, dn: &str) -> Option<String> {
+pub(super) fn mval(t: &AdminTree, dn: &str) -> Option<String> {
     let e = t.entry(dn)?;
     ["monitorCounter", "monitoredInfo", "monitorTimestamp"]
         .iter()

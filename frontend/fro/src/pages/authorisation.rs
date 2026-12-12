@@ -5,8 +5,10 @@
 use super::diagram::{Hotspot, Label, Node, Wire};
 use super::security::{check_detail, Term, ACCESS_RULES, LEVEL_EXAMPLES};
 use crate::api;
+use crate::app::Route;
 use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
+use dioxus_router::Link;
 
 /// OpenLDAP's access levels, lowest first: each includes those above it.
 const LEVELS: [(&str, &str); 8] = [
@@ -40,120 +42,121 @@ pub fn AuthorisationTile() -> Element {
         _ => "Three access rules decide what each identity may do: users read their own entry, GLPI reads everything, the admin writes. Anonymous sees only the root DSE and the schema.",
     };
 
-    rsx! {
-        div { class: "card max-w-xl bg-base-100 shadow",
-            div { class: "card-body",
-                div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Authorisation" }
-                    InfoButton { title: "Authorisation", wide: true,
-                        div { class: "grid gap-x-8 lg:grid-cols-4",
-                            div {
-                                h4 { class: "text-sm font-semibold", "What it is" }
-                                p { class: INFO_PARA_CLASS,
-                                    "Authentication says who a client is; authorisation decides what that identity may do. In OpenLDAP that is the "
-                                    Term { term: "access", label: "access rules" }
-                                    ": the " Term { term: "olcaccess", label: "olcAccess" } " values on each database, checked on every request."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "A rule grants a level. Each level includes the ones above it in this list:"
-                                }
-                                table { class: "table table-sm mt-1 text-sm",
-                                    tbody {
-                                        for (level , what) in LEVELS {
-                                            tr { key: "{level}",
-                                                td { class: "align-top font-mono text-xs font-medium",
-                                                    if level == "disclose" {
-                                                        Term { term: "disclose", label: "disclose" }
-                                                    } else {
-                                                        "{level}"
-                                                    }
-                                                }
-                                                td { class: "align-top text-base-content/80", "{what}" }
-                                            }
-                                        }
+    let body = rsx! {
+        div { class: "grid gap-x-8 lg:grid-cols-4",
+            div {
+                h4 { class: "text-sm font-semibold", "What it is" }
+                p { class: INFO_PARA_CLASS,
+                    "Authentication says who a client is; authorisation decides what that identity may do. In OpenLDAP that is the "
+                    Term { term: "access", label: "access rules" }
+                    ": the " Term { term: "olcaccess", label: "olcAccess" } " values on each database, checked on every request."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "A rule grants a level. Each level includes the ones above it in this list:"
+                }
+                table { class: "table table-sm mt-1 text-sm",
+                    tbody {
+                        for (level , what) in LEVELS {
+                            tr { key: "{level}",
+                                td { class: "align-top font-mono text-xs font-medium",
+                                    if level == "disclose" {
+                                        Term { term: "disclose", label: "disclose" }
+                                    } else {
+                                        "{level}"
                                     }
                                 }
-                                p { class: INFO_PARA_CLASS,
-                                    "The database's " Term { term: "rootdn", label: "olcRootDN" } " needs no level: it passes every rule."
+                                td { class: "align-top text-base-content/80", "{what}" }
+                            }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The database's " Term { term: "rootdn", label: "olcRootDN" } " needs no level: it passes every rule."
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "How a level is decided" }
+                p { class: INFO_PARA_CLASS,
+                    "The level is not stored on the user. " Term { term: "slapd", label: "slapd works it out" } " on every request, separately for each entry and attribute the request touches."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "1. What the request needs. " }
+                    Term { term: "search", label: "A search needs search on the attributes in its filter" } ", then read on each attribute it returns; a compare needs compare; a modify write on every attribute it changes; an add or delete write on the entry and on its parent's children; a password " Term { term: "bind", label: "bind" } " auth on userPassword."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "2. Which rule applies. " }
+                    "slapd walks the olcAccess list from the top. The first rule whose to matches the entry and attribute is the one used: all entries (*), a subtree, a filter, certain attributes. Within it, the first by that matches the requester decides: everyone (*), anonymous, any logged-in user (users), the entry's owner (self), a dn or subtree of dns, a group's members, or the connection (ssf=, peername=)."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "That by gives a level. Then a control word: normally it stops there; break goes on to the next rule, continue to the next by in the same rule. If nothing matches, the answer is no - every list ends in an unwritten by * none."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "3. Grant or refuse. " }
+                    "If the level reached covers the need, the request goes through. If not, it fails - or the item just does not show up: a search leaves the entry out, and without disclose the server does not even admit the entry exists."
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "On NixOS" }
+                p { class: INFO_PARA_CLASS, "The data tree's rules, in openldap.nix:" }
+                table { class: "table table-sm mt-1 text-sm",
+                    tbody {
+                        for (rule , means) in ACCESS_RULES {
+                            tr { key: "{rule}",
+                                td { class: "align-top",
+                                    div { class: "font-mono text-xs", "{rule}" }
+                                    div { class: "mt-0.5 text-base-content/80", "{means}" }
                                 }
                             }
-                            div {
-                                h4 { class: "text-sm font-semibold", "How a level is decided" }
-                                p { class: INFO_PARA_CLASS,
-                                    "The level is not stored on the user. " Term { term: "slapd", label: "slapd works it out" } " on every request, separately for each entry and attribute the request touches."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "1. What the request needs. " }
-                                    Term { term: "search", label: "A search needs search on the attributes in its filter" } ", then read on each attribute it returns; a compare needs compare; a modify write on every attribute it changes; an add or delete write on the entry and on its parent's children; a password " Term { term: "bind", label: "bind" } " auth on userPassword."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "2. Which rule applies. " }
-                                    "slapd walks the olcAccess list from the top. The first rule whose to matches the entry and attribute is the one used: all entries (*), a subtree, a filter, certain attributes. Within it, the first by that matches the requester decides: everyone (*), anonymous, any logged-in user (users), the entry's owner (self), a dn or subtree of dns, a group's members, or the connection (ssf=, peername=)."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "That by gives a level. Then a control word: normally it stops there; break goes on to the next rule, continue to the next by in the same rule. If nothing matches, the answer is no - every list ends in an unwritten by * none."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "3. Grant or refuse. " }
-                                    "If the level reached covers the need, the request goes through. If not, it fails - or the item just does not show up: a search leaves the entry out, and without disclose the server does not even admit the entry exists."
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "On NixOS" }
-                                p { class: INFO_PARA_CLASS, "The data tree's rules, in openldap.nix:" }
-                                table { class: "table table-sm mt-1 text-sm",
-                                    tbody {
-                                        for (rule , means) in ACCESS_RULES {
-                                            tr { key: "{rule}",
-                                                td { class: "align-top",
-                                                    div { class: "font-mono text-xs", "{rule}" }
-                                                    div { class: "mt-0.5 text-base-content/80", "{means}" }
-                                                }
-                                            }
-                                        }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Root is olcRootDN too, so it passes regardless; cn=config has one rule of its own, manage for root and none for anyone else. The last rule ends in by * none, so an anonymous connection sees no entry under the tree at all - this app works anonymously only because it reads the root DSE and the schema, which sit outside these rules and are open to anyone."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "NixOS writes slapd's configuration afresh from openldap.nix at every start and leaves it read-only, so a rule cannot be changed for good with ldapmodify: change openldap.nix and rebuild."
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "Walked through" }
+                table { class: "table table-sm mt-2 text-sm",
+                    tbody {
+                        for row in LEVEL_EXAMPLES {
+                            tr { key: "{row[0]}",
+                                td { class: "align-top",
+                                    div {
+                                        span { class: "font-medium", "{row[0]}" }
+                                        span { class: "text-base-content/80", " - {row[4]}" }
                                     }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Root is olcRootDN too, so it passes regardless; cn=config has one rule of its own, manage for root and none for anyone else. The last rule ends in by * none, so an anonymous connection sees no entry under the tree at all - this app works anonymously only because it reads the root DSE and the schema, which sit outside these rules and are open to anyone."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "NixOS writes slapd's configuration afresh from openldap.nix at every start and leaves it read-only, so a rule cannot be changed for good with ldapmodify: change openldap.nix and rebuild."
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "Walked through" }
-                                table { class: "table table-sm mt-2 text-sm",
-                                    tbody {
-                                        for row in LEVEL_EXAMPLES {
-                                            tr { key: "{row[0]}",
-                                                td { class: "align-top",
-                                                    div {
-                                                        span { class: "font-medium", "{row[0]}" }
-                                                        span { class: "text-base-content/80", " - {row[4]}" }
-                                                    }
-                                                    div { class: "mt-0.5 font-mono text-xs text-base-content/70",
-                                                        "rule 0: {row[1]} · rule 1: {row[2]} · rule 2: {row[3]}"
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "So jdoe has write on their own password, read on the rest of their own entry, and nothing on anyone else's: a level is where an identity lands in this list, for one entry and one attribute."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    a {
-                                        class: "link link-primary",
-                                        href: "https://www.openldap.org/doc/admin26/access-control.html",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        "OpenLDAP Admin Guide: access control"
+                                    div { class: "mt-0.5 font-mono text-xs text-base-content/70",
+                                        "rule 0: {row[1]} · rule 1: {row[2]} · rule 2: {row[3]}"
                                     }
                                 }
                             }
                         }
                     }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "So jdoe has write on their own password, read on the rest of their own entry, and nothing on anyone else's: a level is where an identity lands in this list, for one entry and one attribute."
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.openldap.org/doc/admin26/access-control.html",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "OpenLDAP Admin Guide: access control"
+                    }
+                }
+            }
+        }
+    };
+    rsx! {
+        div { class: "card max-w-xl bg-base-100 shadow",
+            div { class: "card-body",
+                div { class: "flex items-center gap-2",
+                    Link { class: "card-title link link-primary", to: Route::SecurityTopic { topic: "authorisation".into() }, "Authorisation" }
+                    InfoButton { title: "Authorisation", wide: true, {body} }
                     AuthorisationDiagram {}
                 }
                 p { class: "text-sm text-base-content/80", "{summary}" }
@@ -190,7 +193,7 @@ const RULE_LINES: [(&str, &str); 3] = [
 /// How one request is authorised: the root dn shortcut, then the rules in
 /// order, then the level check - as this server has them.
 #[component]
-fn AuthorisationDiagram() -> Element {
+pub(super) fn AuthorisationDiagram() -> Element {
     let rule_mid = |i: usize| RULE_Y[i] + RULE_H / 2.0;
     let decide_mid = 235.0;
     rsx! {

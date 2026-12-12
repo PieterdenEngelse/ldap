@@ -18,7 +18,7 @@ use tokio::process::Command;
 
 use crate::settings;
 
-const UNIT: &str = "ldap.service";
+pub const UNIT: &str = "ldap.service";
 /// The transient unit deploy and install-service run as. One name, so a
 /// second click while one runs is refused by systemd instead of racing.
 pub const JOB_UNIT: &str = "ldap-job";

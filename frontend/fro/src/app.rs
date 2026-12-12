@@ -4,8 +4,9 @@
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
 use crate::pages::{
-    Concept, Config, ConfigTopic, Home, Monitor, MonitorTopic, ObjectClasses, PageNotFound, Schema,
-    Security, TextFormat,
+    AppLog, Concept, Config, ConfigTopic, DistributedDirectories, Home, Log, Monitor, MonitorTopic,
+    ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, Schema, Security, SecurityTopic,
+    TextFormat,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -22,10 +23,20 @@ pub enum Route {
         TextFormat {},
         #[route("/concept/object-classes")]
         ObjectClasses {},
+        #[route("/concept/distributed-directories")]
+        DistributedDirectories {},
         #[route("/schema")]
         Schema {},
         #[route("/security")]
         Security {},
+        #[route("/security/:topic")]
+        SecurityTopic { topic: String },
+        #[route("/openldap")]
+        OpenLdap {},
+        #[route("/openldap/:topic")]
+        OpenLdapTopic { topic: String },
+        #[route("/plugins")]
+        Plugins {},
         #[route("/config")]
         Config {},
         #[route("/config/:topic")]
@@ -34,6 +45,10 @@ pub enum Route {
         Monitor {},
         #[route("/monitor/:topic")]
         MonitorTopic { topic: String },
+        #[route("/log")]
+        Log {},
+        #[route("/log/app")]
+        AppLog {},
     #[end_layout]
     // After the layout's end so an unknown path gets a 404, not a blank page.
     #[route("/:..segments")]

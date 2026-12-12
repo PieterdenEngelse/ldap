@@ -362,6 +362,315 @@ pub fn places(key: &str) -> &'static [Place] {
             )];
             &P
         }
+        "referral" => {
+            const P: [Place; 3] = [
+                p(
+                    "Default referral",
+                    "olcReferral in services.openldap.settings.attrs - here none",
+                    "olcReferral in /etc/ldap/slapd.d/cn=config.ldif, set with ldapmodify",
+                    "olcReferral in /etc/openldap/slapd.d/cn=config.ldif, set with ldapmodify",
+                    "built in: each domain knows the others through crossRef objects in CN=Partitions,CN=Configuration,DC=...",
+                ),
+                p(
+                    "Referral entries",
+                    "entries with objectClass referral in the data; see them with ldapsearch -M",
+                    "the same",
+                    "the same",
+                    "returned automatically for other domains and forests",
+                ),
+                p(
+                    "Follow one",
+                    "ldapsearch -C",
+                    "ldapsearch -C",
+                    "ldapsearch -C",
+                    "ldp.exe: Options > Connection options > chase referrals",
+                ),
+            ];
+            &P
+        }
+        "replication" => {
+            const P: [Place; 3] = [
+                p(
+                    "Provider side",
+                    "the syncprov overlay, built into slapd: a child olcOverlay={n}syncprov of the database in services.openldap.settings",
+                    "/usr/lib/ldap/syncprov.so, loaded with olcModuleLoad, then olcOverlay=syncprov under the database",
+                    "/usr/lib64/openldap/syncprov.so, loaded with olcModuleLoad, then olcOverlay=syncprov under the database",
+                    "built in: every domain controller replicates with the others, all of them writable",
+                ),
+                p(
+                    "Consumer side",
+                    "olcSyncrepl and olcUpdateRef on the database in services.openldap.settings",
+                    "olcSyncrepl on olcDatabase={1}mdb,cn=config, with ldapmodify",
+                    "olcSyncrepl on olcDatabase={2}mdb,cn=config, with ldapmodify",
+                    "Active Directory Sites and Services: sites, site links, connection objects",
+                ),
+                p(
+                    "Is it in step?",
+                    "ldapsearch -s base -b <suffix> contextCSN on both servers",
+                    "the same",
+                    "the same",
+                    "repadmin /showrepl, repadmin /replsummary",
+                ),
+            ];
+            &P
+        }
+        "performance" => {
+            const P: [Place; 4] = [
+                p(
+                    "Indexes",
+                    "olcDbIndex on the database in services.openldap.settings - here /etc/nixos/openldap.nix",
+                    "olcDbIndex on olcDatabase={1}mdb,cn=config, with ldapmodify",
+                    "olcDbIndex on olcDatabase={2}mdb,cn=config, with ldapmodify",
+                    "the attribute's searchFlags in the schema (Active Directory Schema snap-in: Index this attribute)",
+                ),
+                p(
+                    "Timings",
+                    "journalctl -u openldap: qtime= and etime= on each RESULT line",
+                    "journalctl -u slapd (olcLogLevel stats)",
+                    "journalctl -u slapd (olcLogLevel stats)",
+                    "registry NTDS\\Diagnostics, 15 Field Engineering = 5: event 1644 for each expensive search",
+                ),
+                p(
+                    "Live counters",
+                    "ldapsearch -b cn=Monitor (the monitor database must be set up)",
+                    "the same",
+                    "the same",
+                    "Performance Monitor: the NTDS counters",
+                ),
+                p(
+                    "The database file",
+                    "olcDbDirectory/data.mdb - here /var/lib/openldap/data",
+                    "/var/lib/ldap/data.mdb",
+                    "/var/lib/ldap/data.mdb",
+                    "C:\\Windows\\NTDS\\ntds.dit",
+                ),
+            ];
+            &P
+        }
+        "openldap" => {
+            const P: [Place; 3] = [
+                p(
+                    "Install the server",
+                    "services.openldap.enable = true; in configuration.nix",
+                    "apt install slapd ldap-utils",
+                    "Fedora: dnf install openldap-servers openldap-clients. RHEL 8 and later ship only the clients: Symas's packages, under /opt/symas",
+                    "no official build: Windows Server's directory is Active Directory (the AD DS role)",
+                ),
+                p(
+                    "Install the client tools",
+                    "pkgs.openldap in environment.systemPackages",
+                    "apt install ldap-utils",
+                    "dnf install openldap-clients",
+                    "ldp.exe and ldifde, with the AD DS tools (RSAT)",
+                ),
+                p(
+                    "Which version",
+                    "slapd -V (the openldap package's libexec/slapd)",
+                    "/usr/sbin/slapd -V",
+                    "/usr/sbin/slapd -V",
+                    "-",
+                ),
+            ];
+            &P
+        }
+        "openldap-parts" => {
+            const P: [Place; 4] = [
+                p(
+                    "Client tools",
+                    "the openldap package's bin",
+                    "/usr/bin (ldap-utils)",
+                    "/usr/bin (openldap-clients)",
+                    "ldp.exe, ldifde, dsquery (RSAT)",
+                ),
+                p(
+                    "slapd and the slap* tools",
+                    "the openldap package's libexec and sbin",
+                    "/usr/sbin (slapd)",
+                    "/usr/sbin (openldap-servers)",
+                    "-",
+                ),
+                p(
+                    "Backend and overlay modules",
+                    "built into slapd; argon2 and the pw-* modules in lib/modules",
+                    "/usr/lib/ldap",
+                    "/usr/lib64/openldap",
+                    "-",
+                ),
+                p(
+                    "Manual pages",
+                    "man slapd, man slapd-<backend>, man slapo-<overlay>",
+                    "the same",
+                    "the same",
+                    "the online copies at openldap.org",
+                ),
+            ];
+            &P
+        }
+        "installation" => {
+            const P: [Place; 7] = [
+                p(
+                    "Packages",
+                    "services.openldap.enable = true; pkgs.openldap for the tools",
+                    "slapd, ldap-utils",
+                    "openldap-servers, openldap-clients (Fedora); RHEL 8+: Symas's packages",
+                    "the Active Directory Domain Services role",
+                ),
+                p(
+                    "Service",
+                    "openldap.service",
+                    "slapd.service",
+                    "slapd.service",
+                    "Active Directory Domain Services (NTDS)",
+                ),
+                p(
+                    "Configuration",
+                    "/etc/openldap/slapd.d, rebuilt from configuration.nix at every start",
+                    "/etc/ldap/slapd.d",
+                    "/etc/openldap/slapd.d (Symas: /opt/symas/etc/openldap/slapd.d)",
+                    "the directory itself: CN=Configuration,DC=...",
+                ),
+                p(
+                    "Data",
+                    "olcDbDirectory - here /var/lib/openldap/data",
+                    "/var/lib/ldap",
+                    "/var/lib/ldap",
+                    "C:\\Windows\\NTDS",
+                ),
+                p(
+                    "Listens on",
+                    "services.openldap.urlList",
+                    "SLAPD_SERVICES in /etc/default/slapd",
+                    "SLAPD_URLS in /etc/sysconfig/slapd",
+                    "ports 389 and 636, and 3268/3269 for the global catalog",
+                ),
+                p(
+                    "Local socket",
+                    "/run/openldap/ldapi",
+                    "/run/slapd/ldapi",
+                    "/run/ldapi",
+                    "none",
+                ),
+                p(
+                    "Client settings (ldap.conf)",
+                    "/etc/ldap.conf, as nixpkgs builds the library",
+                    "/etc/ldap/ldap.conf",
+                    "/etc/openldap/ldap.conf",
+                    "none: clients find domain controllers through DNS",
+                ),
+            ];
+            &P
+        }
+        "lmdb" => {
+            const P: [Place; 4] = [
+                p(
+                    "The files",
+                    "data.mdb and lock.mdb in olcDbDirectory - here /var/lib/openldap/data",
+                    "/var/lib/ldap/data.mdb, lock.mdb",
+                    "/var/lib/ldap/data.mdb, lock.mdb",
+                    "Active Directory uses ESE instead: C:\\Windows\\NTDS\\ntds.dit, with its edb*.log files",
+                ),
+                p(
+                    "Look inside",
+                    "sudo mdb_stat -e <dir> (package lmdb)",
+                    "sudo mdb_stat -e /var/lib/ldap (package lmdb-utils)",
+                    "sudo mdb_stat -e /var/lib/ldap (package lmdb)",
+                    "ntdsutil: activate instance ntds, files, info",
+                ),
+                p(
+                    "Its ceiling",
+                    "olcDbMaxSize on the database in services.openldap.settings",
+                    "olcDbMaxSize on olcDatabase={1}mdb,cn=config",
+                    "olcDbMaxSize on olcDatabase={2}mdb,cn=config",
+                    "none to set: ntds.dit grows as needed",
+                ),
+                p(
+                    "Back it up",
+                    "slapcat (LDIF, any time) or mdb_copy <dir> <copy>",
+                    "the same",
+                    "the same",
+                    "Windows Server Backup of the system state, or ntdsutil ifm",
+                ),
+            ];
+            &P
+        }
+        "threads" => {
+            const P: [Place; 2] = [
+                p(
+                    "The pool's size",
+                    "olcThreads in services.openldap.settings.attrs - here not set, so 16",
+                    "olcThreads on cn=config, with ldapmodify",
+                    "olcThreads on cn=config, with ldapmodify",
+                    "the LDAP policy MaxPoolThreads (per processor), set with ntdsutil: ldap policies",
+                ),
+                p(
+                    "Watch it",
+                    "ldapsearch -b cn=Threads,cn=Monitor monitoredInfo (needs the monitor database)",
+                    "the same",
+                    "the same",
+                    "Performance Monitor: NTDS > LDAP Active Threads",
+                ),
+            ];
+            &P
+        }
+        "plugins" => {
+            const P: [Place; 4] = [
+                p(
+                    "Built into slapd",
+                    "most backends and overlays: listed under cn=Backends and cn=Overlays,cn=Monitor, or by slapd -VVV",
+                    "few: most are modules",
+                    "few: most are modules",
+                    "Active Directory has no plug-in modules: it is extended through its schema",
+                ),
+                p(
+                    "Module files",
+                    "the openldap package's lib/modules: argon2, pw-pbkdf2, pw-sha2, pw-totp",
+                    "/usr/lib/ldap; contrib modules in package slapd-contrib",
+                    "/usr/lib64/openldap",
+                    "-",
+                ),
+                p(
+                    "Load one",
+                    "olcModuleLoad on cn=module{0} in services.openldap.settings - here /etc/nixos/openldap.nix",
+                    "olcModuleLoad on cn=module{0},cn=config, with ldapmodify",
+                    "olcModuleLoad on cn=module{0},cn=config, with ldapmodify",
+                    "-",
+                ),
+                p(
+                    "SASL mechanisms",
+                    "the cyrus-sasl package's lib/sasl2",
+                    "/usr/lib/x86_64-linux-gnu/sasl2 (packages libsasl2-modules*)",
+                    "/usr/lib64/sasl2 (packages cyrus-sasl-*)",
+                    "built in: GSSAPI, GSS-SPNEGO, EXTERNAL, DIGEST-MD5",
+                ),
+            ];
+            &P
+        }
+        "slapd-conf" => {
+            const P: [Place; 3] = [
+                p(
+                    "Which one slapd uses",
+                    "systemctl cat openldap: -F /etc/openldap/slapd.d, so cn=config",
+                    "SLAPD_CONF in /etc/default/slapd; empty means /etc/ldap/slapd.d",
+                    "systemctl cat slapd: -f <file> or -F <directory>",
+                    "no configuration file: Active Directory keeps its settings in the directory",
+                ),
+                p(
+                    "The file, if used",
+                    "none: the NixOS module writes only cn=config",
+                    "/etc/ldap/slapd.conf",
+                    "/etc/openldap/slapd.conf",
+                    "-",
+                ),
+                p(
+                    "An example to start from",
+                    "the openldap package's etc/slapd.conf.default",
+                    "dpkg -L slapd | grep slapd.conf",
+                    "rpm -ql openldap-servers | grep slapd.conf",
+                    "-",
+                ),
+            ];
+            &P
+        }
         _ => &[],
     }
 }
@@ -408,7 +717,7 @@ pub fn WhereToFind(topic: &'static str) -> Element {
             }
         }
         p { class: "mt-1 text-xs text-base-content/60",
-            "NixOS as checked on this machine; Debian, Ubuntu, RHEL and Fedora as their packages set it up. OpenLDAP has no official Windows build, so the Windows column gives the counterpart in Active Directory, the directory Windows networks run."
+            "NixOS as checked on this machine; Debian, Ubuntu and Fedora as their packages set it up. RHEL 8 and later have no OpenLDAP server package - Red Hat moved to 389 Directory Server - so the RHEL column is Fedora's layout; Symas's packages for RHEL install under /opt/symas. OpenLDAP has no official Windows build, so the Windows column gives the counterpart in Active Directory, the directory Windows networks run."
         }
     }
 }

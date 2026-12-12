@@ -7,8 +7,10 @@ use super::authentication_diagram::AuthenticationDiagram;
 use super::authorisation::AuthorisationTile;
 use super::security_diagram::SecurityDiagram;
 use crate::api::{self, Health, Status};
+use crate::app::Route;
 use crate::components::{places, InfoButton, WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
+use dioxus_router::Link;
 
 const PRE_CLASS: &str =
     "mt-2 overflow-x-auto rounded-box bg-base-200 p-3 font-mono text-xs leading-relaxed";
@@ -133,7 +135,7 @@ type TermDef = (
 );
 
 /// Every term the Authentication modal links, each opening its own modal.
-const TERMS: [TermDef; 17] = [
+const TERMS: [TermDef; 18] = [
     (
         "bind",
         "Bind",
@@ -196,6 +198,13 @@ const TERMS: [TermDef; 17] = [
         "The access level just above none. It lets nothing be read; it only lets the server admit that an entry exists.\n\nWithout it, a refused request is answered as if the entry were not there (noSuchObject), so nobody can map the tree by trying names and watching which ones come back with insufficient access. With it, the honest error is returned. Every higher level includes disclose.",
         "https://www.openldap.org/software/man.cgi?query=slapd.access",
         "slapd.access(5): access levels",
+    ),
+    (
+        "lmdb",
+        "LMDB",
+        "The Lightning Memory-Mapped Database: a small embedded database written at Symas for OpenLDAP, and the storage behind back-mdb. All of a database's entries and indexes are B+trees in one file, data.mdb, with lock.mdb beside it for the table of readers.\n\nslapd maps the file into memory and reads it as if it were memory: the operating system's page cache is the cache, so there is nothing to size or tune. Writes never overwrite pages in use - they copy and switch over in one step - so a crash cannot corrupt the database and there is no recovery to run at start. Readers never wait for the writer, and the writer never waits for readers; there is one writer at a time.\n\nThe file has a ceiling, the map size (olcDbMaxSize, 10 MiB unless set). It grows up to it; at the ceiling writes are refused with MDB_MAP_FULL. Pages freed by deletes are reused, but the file never shrinks - mdb_copy -c makes a compacted copy. LMDB is used beyond OpenLDAP too, by Postfix, Knot DNS and Monero among others.",
+        "https://www.symas.com/mdb",
+        "Symas: LMDB, the Lightning Memory-Mapped Database",
     ),
     (
         "level",
@@ -616,101 +625,102 @@ fn EncryptionTile() -> Element {
         _ => "Whether the connection between the app and the directory is encrypted.",
     };
 
+    let body = rsx! {
+        if let Some(e) = unreadable {
+            p { class: "mb-2 text-sm text-error", "The live state below could not be read: {e}" }
+        }
+        div { class: "grid gap-x-8 lg:grid-cols-3",
+            div {
+                h4 { class: "text-sm font-semibold", "Two ways to encrypt" }
+                p { class: INFO_PARA_CLASS,
+                    "Without TLS everything between client and server crosses the network as plain text: the entries, the searches, and the password of every bind. Anyone who can see the traffic can read them."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "StartTLS" }
+                    " starts as a plain connection on port 389, then asks the server to switch to TLS with an extended operation (OID 1.3.6.1.4.1.1466.20037). Everything after the switch is encrypted. The server lists it in supportedExtension once it has a certificate."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "LDAPS" }
+                    " is TLS from the first byte on its own port, 636, with ldaps:// URLs. Not in the LDAP standard, but supported nearly everywhere."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Either way the client checks the server's certificate: it must be signed by a CA the client trusts and name the host it connected to. Skipping that check still encrypts, but no longer proves who is on the other end."
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4513#section-3",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4513 §3: how StartTLS upgrades an LDAP connection to TLS"
+                    }
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "The server, right now" }
+                table { class: "table table-sm mt-2 text-sm",
+                    tbody {
+                        tr {
+                            td { class: "align-top font-medium whitespace-nowrap", "StartTLS" }
+                            td { class: "align-top text-base-content/80", {starttls.unwrap_or_else(|| "…".into())} }
+                        }
+                        tr {
+                            td { class: "align-top font-medium whitespace-nowrap", "LDAPS" }
+                            td { class: "align-top text-base-content/80", {ldaps.unwrap_or_else(|| "…".into())} }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Both need a certificate on the server. In cn=config it is three attributes on cn=config itself - on this server:"
+                }
+                pre { class: PRE_CLASS, "{SERVER_CONFIG}" }
+                p { class: INFO_PARA_CLASS,
+                    "With those set, StartTLS appears on port 389 by itself. LDAPS also needs ldaps:/// in the addresses slapd listens on. The status light reports both, so the change shows in this app as soon as the server makes it."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Here the certificate is not self-signed: a small certificate authority on this machine (/var/lib/local-ca) signs it, and the same CA signs GLPI's. A client then trusts one file, ca.pem, and the server certificate can be renewed without touching any client. On NixOS it is all declared in openldap.nix and local-ca.nix and re-issued automatically before it expires. TLS is offered, not required, so a client that connects in plain text still can - until the server is given olcSecurity: tls=1."
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.openldap.org/doc/admin26/tls.html",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "OpenLDAP Admin Guide: giving the server a certificate for TLS"
+                    }
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "How this app connects" }
+                p { class: INFO_PARA_CLASS,
+                    "Right now: "
+                    span { class: "font-medium", "{mode_text}" }
+                    if mode.as_deref().is_some_and(|m| m != "plain") {
+                        if verify == Some(false) { ", accepting any certificate." } else { ", checking the certificate." }
+                    } else { "." }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The backend can use either kind of TLS. It is set in the backend's environment, ~/.config/ldap/env:"
+                }
+                pre { class: PRE_CLASS, "{APP_SETTINGS}" }
+                p { class: INFO_PARA_CLASS,
+                    "With StartTLS set and a server that cannot do it, the app fails with the server's reason rather than quietly falling back to plain text. The health check, the schema reads and the status light all connect the same way."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The certificate must chain to a CA the app trusts: the system's, plus the ones in LDAP_APP_CA_FILE - here /var/lib/local-ca/ca.pem. A CA file and LDAP_APP_TLS_NO_VERIFY=1 contradict each other, and the app refuses to start with both."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The status light watches this: an unencrypted connection turns it red, and encryption without a certificate check turns it yellow. The local socket (ldapi://) counts as safe, since it never leaves the machine."
+                }
+            }
+        }
+    };
     rsx! {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Encryption" }
-                    InfoButton { title: "Encryption", wide: true,
-                        if let Some(e) = unreadable {
-                            p { class: "mb-2 text-sm text-error", "The live state below could not be read: {e}" }
-                        }
-                        div { class: "grid gap-x-8 lg:grid-cols-3",
-                            div {
-                                h4 { class: "text-sm font-semibold", "Two ways to encrypt" }
-                                p { class: INFO_PARA_CLASS,
-                                    "Without TLS everything between client and server crosses the network as plain text: the entries, the searches, and the password of every bind. Anyone who can see the traffic can read them."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "StartTLS" }
-                                    " starts as a plain connection on port 389, then asks the server to switch to TLS with an extended operation (OID 1.3.6.1.4.1.1466.20037). Everything after the switch is encrypted. The server lists it in supportedExtension once it has a certificate."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "LDAPS" }
-                                    " is TLS from the first byte on its own port, 636, with ldaps:// URLs. Not in the LDAP standard, but supported nearly everywhere."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Either way the client checks the server's certificate: it must be signed by a CA the client trusts and name the host it connected to. Skipping that check still encrypts, but no longer proves who is on the other end."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    a {
-                                        class: "link link-primary",
-                                        href: "https://www.rfc-editor.org/rfc/rfc4513#section-3",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        "RFC 4513 §3: how StartTLS upgrades an LDAP connection to TLS"
-                                    }
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "The server, right now" }
-                                table { class: "table table-sm mt-2 text-sm",
-                                    tbody {
-                                        tr {
-                                            td { class: "align-top font-medium whitespace-nowrap", "StartTLS" }
-                                            td { class: "align-top text-base-content/80", {starttls.unwrap_or_else(|| "…".into())} }
-                                        }
-                                        tr {
-                                            td { class: "align-top font-medium whitespace-nowrap", "LDAPS" }
-                                            td { class: "align-top text-base-content/80", {ldaps.unwrap_or_else(|| "…".into())} }
-                                        }
-                                    }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Both need a certificate on the server. In cn=config it is three attributes on cn=config itself - on this server:"
-                                }
-                                pre { class: PRE_CLASS, "{SERVER_CONFIG}" }
-                                p { class: INFO_PARA_CLASS,
-                                    "With those set, StartTLS appears on port 389 by itself. LDAPS also needs ldaps:/// in the addresses slapd listens on. The status light reports both, so the change shows in this app as soon as the server makes it."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Here the certificate is not self-signed: a small certificate authority on this machine (/var/lib/local-ca) signs it, and the same CA signs GLPI's. A client then trusts one file, ca.pem, and the server certificate can be renewed without touching any client. On NixOS it is all declared in openldap.nix and local-ca.nix and re-issued automatically before it expires. TLS is offered, not required, so a client that connects in plain text still can - until the server is given olcSecurity: tls=1."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    a {
-                                        class: "link link-primary",
-                                        href: "https://www.openldap.org/doc/admin26/tls.html",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        "OpenLDAP Admin Guide: giving the server a certificate for TLS"
-                                    }
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "How this app connects" }
-                                p { class: INFO_PARA_CLASS,
-                                    "Right now: "
-                                    span { class: "font-medium", "{mode_text}" }
-                                    if mode.as_deref().is_some_and(|m| m != "plain") {
-                                        if verify == Some(false) { ", accepting any certificate." } else { ", checking the certificate." }
-                                    } else { "." }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "The backend can use either kind of TLS. It is set in the backend's environment, ~/.config/ldap/env:"
-                                }
-                                pre { class: PRE_CLASS, "{APP_SETTINGS}" }
-                                p { class: INFO_PARA_CLASS,
-                                    "With StartTLS set and a server that cannot do it, the app fails with the server's reason rather than quietly falling back to plain text. The health check, the schema reads and the status light all connect the same way."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "The certificate must chain to a CA the app trusts: the system's, plus the ones in LDAP_APP_CA_FILE - here /var/lib/local-ca/ca.pem. A CA file and LDAP_APP_TLS_NO_VERIFY=1 contradict each other, and the app refuses to start with both."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "The status light watches this: an unencrypted connection turns it red, and encryption without a certificate check turns it yellow. The local socket (ldapi://) counts as safe, since it never leaves the machine."
-                                }
-                            }
-                        }
-                    }
+                    Link { class: "card-title link link-primary", to: Route::SecurityTopic { topic: "encryption".into() }, "Encryption" }
+                    InfoButton { title: "Encryption", wide: true, {body} }
                 }
                 p { class: "text-sm text-base-content/80", "{summary}" }
             }
@@ -737,116 +747,117 @@ fn AuthenticationTile() -> Element {
         None => "How people, services and this app prove who they are to the directory.",
     };
 
+    let body = rsx! {
+        if let Some(e) = unreadable {
+            p { class: "mb-2 text-sm text-error", "The live state below could not be read: {e}" }
+        }
+        div { class: "grid gap-x-8 lg:grid-cols-4",
+            div {
+                h4 { class: "text-sm font-semibold", "Ways to bind" }
+                p { class: INFO_PARA_CLASS,
+                    "In LDAP, logging in is a " Term { term: "bind", label: "bind" } ": the client says who it is, and every later request on that connection runs as that identity, with the rights the access rules give it."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "Anonymous" }
+                    " - no name, no password. The server decides what an anonymous client may see; here that is the root " Term { term: "dse", label: "DSE" } " and the schema, not the tree."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "Simple bind" }
+                    " - a dn and its password. The password crosses the connection as it is, so it belongs only on an encrypted one. A dn with an empty password is an unauthenticated bind, which OpenLDAP refuses unless told otherwise, because careless clients turn a forgotten password into an anonymous login."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "SASL" }
+                    " - a named mechanism instead of a bare password. EXTERNAL takes the identity from outside LDAP: the operating system user on the " Term { term: "socket", label: "local socket" } ", or a client certificate on TLS. " Term { term: "scram", label: "SCRAM" } " proves the password without sending it; " Term { term: "gssapi", label: "GSSAPI" } " uses a Kerberos ticket for single sign-on."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Passwords are stored in userPassword as a hash, never as text: here " Term { term: "argon2", label: "Argon2" } " (olcPasswordHash {{ARGON2}}), which is slow on purpose so a stolen hash is expensive to guess."
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.rfc-editor.org/rfc/rfc4513#section-5",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "RFC 4513 §5: anonymous, unauthenticated, simple and SASL binds"
+                    }
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "From login to rights" }
+                p { class: INFO_PARA_CLASS,
+                    "A login decides who you are, not what you may do: the " Term { term: "access", label: "access rules" } " decide that, freshly on every request. So a change to the rules reaches clients already logged in at their next request, without a new login."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "1. The bind sets who you are. " }
+                    "A new connection is anonymous. A bind proves an identity, and the connection keeps it as a dn until it binds again or closes. A simple bind gives the dn that was typed, once the password matches its userPassword hash. A " Term { term: "sasl", label: "SASL" } " bind gives a name the server builds, which " Term { term: "authzregexp", label: "olcAuthzRegexp" } " can map to an entry: root on the " Term { term: "socket", label: "local socket" } " becomes gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth, from its uid and gid."
+                }
+                p { class: INFO_PARA_CLASS,
+                    span { class: "font-medium text-red-orange", "2. The access rules decide what it may do. " }
+                    "Each request is checked against the database's " Term { term: "olcaccess", label: "olcAccess" } " rules, entry by entry and attribute by attribute - how, step by step, and this server's rules, are in the Authorisation tile. The database's " Term { term: "rootdn", label: "olcRootDN" } " skips the rules altogether."
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "On NixOS" }
+                table { class: "table table-sm mt-2 text-sm",
+                    tbody {
+                        tr {
+                            td { class: "align-top font-medium whitespace-nowrap", "This app" }
+                            td { class: "align-top text-base-content/80", {whoami.unwrap_or_else(|| "…".into())} }
+                        }
+                        tr {
+                            td { class: "align-top font-medium whitespace-nowrap", "SASL offered" }
+                            td { class: "align-top break-words text-base-content/80", {sasl.unwrap_or_else(|| "…".into())} }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Offered is not the same as usable: the list is what the SASL library on the server can do. A mechanism works only once it has accounts behind it - SCRAM a password database, GSSAPI a Kerberos realm. EXTERNAL is missing from it because it is offered only where an outside identity exists, on the " Term { term: "socket", label: "local socket" } " or with a client certificate."
+                }
+                p { class: INFO_PARA_CLASS, "Who can bind, as openldap.nix sets it up:" }
+                table { class: "table table-sm mt-1 text-sm",
+                    tbody {
+                        for (who , how) in BIND_ACCOUNTS {
+                            tr { key: "{who}",
+                                td { class: "align-top font-medium", "{who}" }
+                                td { class: "align-top text-base-content/80", "{how}" }
+                            }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Nobody can read a password hash: the access rules let anonymous use userPassword only to check a bind, and its owner only to change it."
+                }
+            }
+            div {
+                h4 { class: "text-sm font-semibold", "What can be tightened" }
+                p { class: INFO_PARA_CLASS,
+                    "Today the server is reachable only from this machine, so these are off. Before it listens on the network, three lines on cn=config close the obvious gaps:"
+                }
+                pre { class: PRE_CLASS, "{TIGHTEN}" }
+                p { class: INFO_PARA_CLASS,
+                    "The first is the one that matters most: with it a password can never cross in plain text, whatever the client does. The other two end anonymous reading - this app's status light would then need an account of its own."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Beyond that: the " Term { term: "ppolicy", label: "ppolicy" } " overlay locks an account after repeated wrong passwords, expires passwords and keeps a history of old ones (its answers travel in the " Term { term: "ppcontrol", label: "Password policy control" } "); client certificates log machines in with SASL EXTERNAL over TLS, signed by the same local CA; and a Kerberos realm brings GSSAPI single sign-on."
+                }
+                p { class: INFO_PARA_CLASS,
+                    a {
+                        class: "link link-primary",
+                        href: "https://www.openldap.org/doc/admin26/security.html",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "OpenLDAP Admin Guide: security considerations"
+                    }
+                }
+            }
+        }
+    };
     rsx! {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Authentication" }
-                    InfoButton { title: "Authentication", wide: true,
-                        if let Some(e) = unreadable {
-                            p { class: "mb-2 text-sm text-error", "The live state below could not be read: {e}" }
-                        }
-                        div { class: "grid gap-x-8 lg:grid-cols-4",
-                            div {
-                                h4 { class: "text-sm font-semibold", "Ways to bind" }
-                                p { class: INFO_PARA_CLASS,
-                                    "In LDAP, logging in is a " Term { term: "bind", label: "bind" } ": the client says who it is, and every later request on that connection runs as that identity, with the rights the access rules give it."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "Anonymous" }
-                                    " - no name, no password. The server decides what an anonymous client may see; here that is the root " Term { term: "dse", label: "DSE" } " and the schema, not the tree."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "Simple bind" }
-                                    " - a dn and its password. The password crosses the connection as it is, so it belongs only on an encrypted one. A dn with an empty password is an unauthenticated bind, which OpenLDAP refuses unless told otherwise, because careless clients turn a forgotten password into an anonymous login."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "SASL" }
-                                    " - a named mechanism instead of a bare password. EXTERNAL takes the identity from outside LDAP: the operating system user on the " Term { term: "socket", label: "local socket" } ", or a client certificate on TLS. " Term { term: "scram", label: "SCRAM" } " proves the password without sending it; " Term { term: "gssapi", label: "GSSAPI" } " uses a Kerberos ticket for single sign-on."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Passwords are stored in userPassword as a hash, never as text: here " Term { term: "argon2", label: "Argon2" } " (olcPasswordHash {{ARGON2}}), which is slow on purpose so a stolen hash is expensive to guess."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    a {
-                                        class: "link link-primary",
-                                        href: "https://www.rfc-editor.org/rfc/rfc4513#section-5",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        "RFC 4513 §5: anonymous, unauthenticated, simple and SASL binds"
-                                    }
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "From login to rights" }
-                                p { class: INFO_PARA_CLASS,
-                                    "A login decides who you are, not what you may do: the " Term { term: "access", label: "access rules" } " decide that, freshly on every request. So a change to the rules reaches clients already logged in at their next request, without a new login."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "1. The bind sets who you are. " }
-                                    "A new connection is anonymous. A bind proves an identity, and the connection keeps it as a dn until it binds again or closes. A simple bind gives the dn that was typed, once the password matches its userPassword hash. A " Term { term: "sasl", label: "SASL" } " bind gives a name the server builds, which " Term { term: "authzregexp", label: "olcAuthzRegexp" } " can map to an entry: root on the " Term { term: "socket", label: "local socket" } " becomes gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth, from its uid and gid."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    span { class: "font-medium text-red-orange", "2. The access rules decide what it may do. " }
-                                    "Each request is checked against the database's " Term { term: "olcaccess", label: "olcAccess" } " rules, entry by entry and attribute by attribute - how, step by step, and this server's rules, are in the Authorisation tile. The database's " Term { term: "rootdn", label: "olcRootDN" } " skips the rules altogether."
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "On NixOS" }
-                                table { class: "table table-sm mt-2 text-sm",
-                                    tbody {
-                                        tr {
-                                            td { class: "align-top font-medium whitespace-nowrap", "This app" }
-                                            td { class: "align-top text-base-content/80", {whoami.unwrap_or_else(|| "…".into())} }
-                                        }
-                                        tr {
-                                            td { class: "align-top font-medium whitespace-nowrap", "SASL offered" }
-                                            td { class: "align-top break-words text-base-content/80", {sasl.unwrap_or_else(|| "…".into())} }
-                                        }
-                                    }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Offered is not the same as usable: the list is what the SASL library on the server can do. A mechanism works only once it has accounts behind it - SCRAM a password database, GSSAPI a Kerberos realm. EXTERNAL is missing from it because it is offered only where an outside identity exists, on the " Term { term: "socket", label: "local socket" } " or with a client certificate."
-                                }
-                                p { class: INFO_PARA_CLASS, "Who can bind, as openldap.nix sets it up:" }
-                                table { class: "table table-sm mt-1 text-sm",
-                                    tbody {
-                                        for (who , how) in BIND_ACCOUNTS {
-                                            tr { key: "{who}",
-                                                td { class: "align-top font-medium", "{who}" }
-                                                td { class: "align-top text-base-content/80", "{how}" }
-                                            }
-                                        }
-                                    }
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Nobody can read a password hash: the access rules let anonymous use userPassword only to check a bind, and its owner only to change it."
-                                }
-                            }
-                            div {
-                                h4 { class: "text-sm font-semibold", "What can be tightened" }
-                                p { class: INFO_PARA_CLASS,
-                                    "Today the server is reachable only from this machine, so these are off. Before it listens on the network, three lines on cn=config close the obvious gaps:"
-                                }
-                                pre { class: PRE_CLASS, "{TIGHTEN}" }
-                                p { class: INFO_PARA_CLASS,
-                                    "The first is the one that matters most: with it a password can never cross in plain text, whatever the client does. The other two end anonymous reading - this app's status light would then need an account of its own."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    "Beyond that: the " Term { term: "ppolicy", label: "ppolicy" } " overlay locks an account after repeated wrong passwords, expires passwords and keeps a history of old ones (its answers travel in the " Term { term: "ppcontrol", label: "Password policy control" } "); client certificates log machines in with SASL EXTERNAL over TLS, signed by the same local CA; and a Kerberos realm brings GSSAPI single sign-on."
-                                }
-                                p { class: INFO_PARA_CLASS,
-                                    a {
-                                        class: "link link-primary",
-                                        href: "https://www.openldap.org/doc/admin26/security.html",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        "OpenLDAP Admin Guide: security considerations"
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Link { class: "card-title link link-primary", to: Route::SecurityTopic { topic: "authentication".into() }, "Authentication" }
+                    InfoButton { title: "Authentication", wide: true, {body} }
                     AuthenticationDiagram {}
                 }
                 p { class: "text-sm text-base-content/80", "{summary}" }

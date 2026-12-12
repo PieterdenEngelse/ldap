@@ -406,6 +406,8 @@ pub fn Config() -> Element {
                     "Once loaded, a schema lives in cn=config like everything else. The Concept pages explain the files and their contents; the Schema page counts what is loaded, read live from the server."
                 }
             }
+            super::config_slapdconf::SlapdConfTile {}
+            super::config_core_schema::CoreSchemaTile {}
         }
     }
 }

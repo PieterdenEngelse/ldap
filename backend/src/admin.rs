@@ -279,9 +279,9 @@ pub struct Slapd {
     pub error: Option<String>,
 }
 
-const PROPERTIES: &str = "Id,Description,LoadState,ActiveState,SubState,ActiveEnterTimestamp,MainPID,NRestarts,MemoryCurrent,CPUUsageNSec,TasksCurrent,FragmentPath";
+const PROPERTIES: &str = "ExecStart,Id,Description,LoadState,ActiveState,SubState,ActiveEnterTimestamp,MainPID,NRestarts,MemoryCurrent,CPUUsageNSec,TasksCurrent,FragmentPath";
 
-async fn output(argv: &[&str]) -> Result<String> {
+pub async fn output(argv: &[&str]) -> Result<String> {
     let out = tokio::time::timeout(TIMEOUT, Command::new(argv[0]).args(&argv[1..]).output())
         .await
         .context("timed out")??;
@@ -300,29 +300,36 @@ async fn properties(unit: &str) -> Result<BTreeMap<String, String>> {
         .collect())
 }
 
-/// `lines` newest journal lines of slapd's unit, oldest first.
-pub async fn slapd(lines: usize) -> Slapd {
+/// slapd's systemd unit: LDAP_APP_SLAPD_UNIT, else the first of
+/// slapd.service and openldap.service that is loaded - with its properties.
+pub async fn find_unit() -> Result<(String, BTreeMap<String, String>), String> {
     let candidates: Vec<String> = match settings::var("LDAP_APP_SLAPD_UNIT") {
         Some(u) => vec![u],
         None => vec!["slapd.service".into(), "openldap.service".into()],
     };
-    let mut found = None;
     for unit in &candidates {
         if let Ok(p) = properties(unit).await {
             if p.get("LoadState").map(String::as_str) == Some("loaded") {
-                found = Some((unit.clone(), p));
-                break;
+                return Ok((unit.clone(), p));
             }
         }
     }
-    let Some((unit, properties)) = found else {
-        return Slapd {
-            unit: None,
-            properties: BTreeMap::new(),
-            journal: vec![],
-            journal_error: None,
-            error: Some(format!("no loaded unit among {}", candidates.join(", "))),
-        };
+    Err(format!("no loaded unit among {}", candidates.join(", ")))
+}
+
+/// `lines` newest journal lines of slapd's unit, oldest first.
+pub async fn slapd(lines: usize) -> Slapd {
+    let (unit, properties) = match find_unit().await {
+        Ok(found) => found,
+        Err(e) => {
+            return Slapd {
+                unit: None,
+                properties: BTreeMap::new(),
+                journal: vec![],
+                journal_error: None,
+                error: Some(e),
+            }
+        }
     };
     let n = lines.to_string();
     let (journal, journal_error) = match output(&[
@@ -349,6 +356,103 @@ pub async fn slapd(lines: usize) -> Slapd {
     }
 }
 
+/// One schema file as loaded into cn=config: its entry name without the
+/// {n} prefix ("core"), its place in the load order, and the names of the
+/// object classes it defines.
+#[derive(Serialize, Debug)]
+pub struct SchemaFile {
+    pub file: String,
+    pub order: usize,
+    pub classes: Vec<String>,
+    pub attribute_types: usize,
+}
+
+#[derive(Serialize, Debug)]
+pub struct SchemaSources {
+    pub admin: AdminInfo,
+    pub files: Vec<SchemaFile>,
+}
+
+/// "{3}( 2.5.6.6 NAME ( 'person' 'x' ) ..." -> every NAME given, in order.
+pub fn definition_names(def: &str) -> Vec<String> {
+    let Some(after) = def.split_once(" NAME ").map(|(_, a)| a.trim_start()) else {
+        return vec![];
+    };
+    let list = if let Some(rest) = after.strip_prefix('(') {
+        rest.split_once(')').map(|(l, _)| l).unwrap_or("")
+    } else {
+        after
+            .split_once('\'')
+            .and_then(|(_, r)| r.split_once('\''))
+            .map(|(n, _)| n)
+            .unwrap_or("")
+    };
+    if after.starts_with('(') {
+        list.split('\'')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(String::from)
+            .collect()
+    } else if list.is_empty() {
+        vec![]
+    } else {
+        vec![list.to_string()]
+    }
+}
+
+/// Which loaded schema file defines which object classes, from the entries
+/// under cn=schema,cn=config. Classes in no file are slapd's own.
+pub async fn schema_sources(cfg: &Config) -> SchemaSources {
+    let Some((ldap, mut admin)) = connect(cfg).await else {
+        return SchemaSources {
+            admin: not_configured(),
+            files: vec![],
+        };
+    };
+    let mut files = vec![];
+    if let Ok(mut ldap) = ldap {
+        match subtree(
+            &mut ldap,
+            "cn=schema,cn=config",
+            vec!["cn", "olcObjectClasses", "olcAttributeTypes"],
+        )
+        .await
+        {
+            Ok(es) => {
+                for e in es {
+                    let Some(cn) = e.attrs.get("cn").and_then(|v| v.first()) else {
+                        continue;
+                    };
+                    // cn={0}core: the order and the file's name.
+                    let Some((order, file)) = cn
+                        .strip_prefix('{')
+                        .and_then(|r| r.split_once('}'))
+                        .and_then(|(n, f)| Some((n.parse().ok()?, f.to_string())))
+                    else {
+                        continue;
+                    };
+                    let classes = e
+                        .attrs
+                        .get("olcObjectClasses")
+                        .map(|v| v.iter().flat_map(|d| definition_names(d)).collect())
+                        .unwrap_or_default();
+                    let attribute_types = e.attrs.get("olcAttributeTypes").map_or(0, Vec::len);
+                    files.push(SchemaFile {
+                        file,
+                        order,
+                        classes,
+                        attribute_types,
+                    });
+                }
+                files.sort_by_key(|f| f.order);
+            }
+            Err(e) => admin.error = Some(short(&e)),
+        }
+        let _ = ldap.unbind().await;
+    }
+    SchemaSources { admin, files }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,5 +462,57 @@ mod tests {
         let u = "ldapi://%2Fsrv%2Fldapi";
         assert_eq!(resolve_url(u).unwrap(), u);
         assert_eq!(resolve_url("ldap://x:389").unwrap(), "ldap://x:389");
+    }
+
+    #[test]
+    fn names_of_a_definition() {
+        assert_eq!(
+            definition_names("{5}( 2.5.6.6 NAME 'person' DESC 'x' SUP top STRUCTURAL )"),
+            vec!["person"]
+        );
+        assert_eq!(
+            definition_names("( 2.5.4.4 NAME ( 'sn' 'surname' ) SUP name )"),
+            vec!["sn", "surname"]
+        );
+        assert!(definition_names("( 1.2.3 DESC 'no name' )").is_empty());
+    }
+}
+
+/// This app's own journal: the user unit it is installed as.
+#[derive(Serialize, Debug)]
+pub struct AppLog {
+    pub unit: &'static str,
+    /// Oldest first.
+    pub lines: Vec<String>,
+    pub error: Option<String>,
+}
+
+/// `lines` newest lines of the app's user unit's journal.
+pub async fn app_log(lines: usize) -> AppLog {
+    let n = lines.to_string();
+    let unit = crate::service::UNIT;
+    match output(&[
+        "journalctl",
+        "--user",
+        "-u",
+        unit,
+        "-n",
+        &n,
+        "--no-pager",
+        "-o",
+        "short-iso",
+    ])
+    .await
+    {
+        Ok(t) => AppLog {
+            unit,
+            lines: t.lines().map(str::to_string).collect(),
+            error: None,
+        },
+        Err(e) => AppLog {
+            unit,
+            lines: vec![],
+            error: Some(short(&e)),
+        },
     }
 }

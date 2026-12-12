@@ -7,9 +7,11 @@
 //! CARD (kind, MUST, MAY, what it builds on, what builds on it) and its RAW
 //! definition exactly as the server sent it. Same data as the Object classes
 //! page (`/api/object-classes`).
-use crate::api::{self, ObjectClass};
+use crate::api::{self, ObjectClass, SchemaSources};
+use crate::app::Route;
 use crate::components::{InfoButton, INFO_PARA_CLASS};
 use dioxus::prelude::*;
+use dioxus_router::Link;
 use std::collections::{HashMap, HashSet};
 
 /// OpenLDAP's own classes - olc* are the entries under cn=config, audit* the
@@ -174,6 +176,12 @@ fn layout(classes: Vec<ObjectClass>) -> Layout {
 #[component]
 pub fn Schema() -> Element {
     let data = use_resource(api::object_classes);
+    // Which file each class comes from; needs the admin connection.
+    let sources = use_resource(api::admin_schema_sources);
+    let sources: Option<SchemaSources> = match &*sources.read() {
+        Some(Ok(s)) => Some(s.clone()),
+        _ => None,
+    };
     let show_internal = use_signal(|| false);
     // By name, not index: indices move when the filter changes.
     let selected = use_signal(|| Some("inetOrgPerson".to_string()));
@@ -197,7 +205,12 @@ pub fn Schema() -> Element {
                 }
             }
             "), from top on the left. "
-            "Click a class to see its chain, its attributes and its definition."
+            "Click a class to see its chain, its attributes, its definition and the schema file it comes from."
+        }
+        p { class: "mb-4 text-sm text-base-content/80",
+            "The classes come from schema files - here core, cosine and inetorgperson - loaded into cn=config, merged with the classes slapd defines itself, and published in cn=Subschema, which is what this page reads. "
+            Link { class: "link link-primary", to: Route::Config {}, "The files themselves, core.schema first, are on the Config page" }
+            "."
         }
         p { class: "mb-4 text-sm text-base-content/80",
             span { class: "font-medium text-base-content", "An entry of a class must also satisfy every class it builds on. " }
@@ -219,7 +232,7 @@ pub fn Schema() -> Element {
                 p { "{d.url.clone().unwrap_or_default()} answered, with no object classes." }
             },
             Some(Ok(d)) => rsx! {
-                Loaded { classes: d.classes.clone(), show_internal, selected }
+                Loaded { classes: d.classes.clone(), show_internal, selected, sources: sources.clone() }
             },
         }
     }
@@ -230,6 +243,7 @@ fn Loaded(
     classes: Vec<ObjectClass>,
     show_internal: Signal<bool>,
     selected: Signal<Option<String>>,
+    sources: Option<SchemaSources>,
 ) -> Element {
     let internal = classes.iter().filter(|c| is_server_internal(c)).count();
     let shown: Vec<ObjectClass> = classes
@@ -289,7 +303,7 @@ fn Loaded(
             }
             div { class: "w-full lg:sticky lg:top-20 lg:w-[30rem] lg:shrink-0",
                 match sel {
-                    Some(i) => rsx! { Panel { lay: lay.clone(), i, selected } },
+                    Some(i) => rsx! { Panel { lay: lay.clone(), i, selected, sources: sources.clone() } },
                     None => rsx! {
                         p { class: "text-sm text-base-content/70", "Click a class in the graph." }
                     },
@@ -412,7 +426,12 @@ fn Graph(lay: Layout, sel: Option<usize>, selected: Signal<Option<String>>) -> E
 /// The selected class: its chain up to top, the card, what builds on it, and
 /// the raw definition.
 #[component]
-fn Panel(lay: Layout, i: usize, selected: Signal<Option<String>>) -> Element {
+fn Panel(
+    lay: Layout,
+    i: usize,
+    selected: Signal<Option<String>>,
+    sources: Option<SchemaSources>,
+) -> Element {
     let c = lay.classes[i].clone();
     // Root first, so it reads top › … › this class.
     let mut chain = lay.chain(i);
@@ -436,6 +455,7 @@ fn Panel(lay: Layout, i: usize, selected: Signal<Option<String>>) -> Element {
                 }
             }
             ClassCard { class: c.clone() }
+            SourceLine { class: c.clone(), sources }
             if !kids.is_empty() {
                 div { class: "flex flex-wrap items-center gap-1 text-sm",
                     span { class: "mr-1 text-xs font-semibold text-base-content/60", "Built on by" }
@@ -444,6 +464,42 @@ fn Panel(lay: Layout, i: usize, selected: Signal<Option<String>>) -> Element {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Where the selected class comes from: a loaded schema file, or slapd.
+#[component]
+fn SourceLine(class: ObjectClass, sources: Option<SchemaSources>) -> Element {
+    let mut names = vec![name_of(&class)];
+    names.extend(class.aliases.iter().cloned());
+    let line = match &sources {
+        None => rsx! { "unknown - reading which file defines it needs the admin connection" },
+        Some(s) if s.files.is_empty() => {
+            rsx! { "unknown - the admin connection could not read cn=schema,cn=config" }
+        }
+        Some(s) => match s.file_of(&names) {
+            Some(f) => {
+                let file = f.file.clone().unwrap_or_default();
+                let order = f.order.unwrap_or(0);
+                rsx! {
+                    span { class: "font-mono", "{file}.ldif" }
+                    " (also shipped as {file}.schema), loaded as cn={{{order}}}{file},cn=schema,cn=config - "
+                    Link { class: "link link-primary", to: Route::Config {}, "the schema files, on Config" }
+                }
+            }
+            None if names[0].starts_with("olc") => {
+                rsx! { "built into slapd: the schema of its own configuration, cn=config" }
+            }
+            None => {
+                rsx! { "built into slapd, from no file: one of the classes slapd needs to run, such as top, or of its monitor and access log" }
+            }
+        },
+    };
+    rsx! {
+        div { class: "flex flex-wrap items-baseline gap-1 text-sm",
+            span { class: "mr-1 text-xs font-semibold text-base-content/60", "Comes from" }
+            span { class: "text-base-content/80", {line} }
         }
     }
 }
