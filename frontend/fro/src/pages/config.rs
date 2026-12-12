@@ -4,6 +4,7 @@
 //! configContext, from the status checks.
 use super::tile::{Tile, H4, PRE};
 use crate::api;
+use crate::app::Route;
 use crate::components::INFO_PARA_CLASS;
 use dioxus::prelude::*;
 
@@ -163,7 +164,7 @@ pub fn Config() -> Element {
             "How this OpenLDAP server is set up: where its configuration lives, what writes it, and what it holds."
         }
         div { class: "flex flex-wrap items-stretch gap-4",
-            Tile { title: "cn=config", summary: cn_config, wide: true,
+            Tile { title: "cn=config", to: Route::ConfigTopic { topic: "cn-config".into() }, summary: cn_config, wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-3",
                     div {
                         h4 { class: H4, "Configuration as a directory" }
@@ -205,7 +206,7 @@ pub fn Config() -> Element {
                     }
                 }
             }
-            Tile { title: "NixOS",
+            Tile { title: "NixOS", to: Route::ConfigTopic { topic: "nixos".into() },
                 summary: "openldap.nix declares the whole configuration; NixOS writes cn=config from it afresh every time slapd starts.".to_string(),
                 wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-3",
@@ -248,7 +249,7 @@ pub fn Config() -> Element {
                     }
                 }
             }
-            Tile { title: "Databases",
+            Tile { title: "Databases", to: Route::ConfigTopic { topic: "databases".into() },
                 summary: "Three: the frontend's defaults, cn=config itself, and one LMDB database holding dc=example,dc=local.".to_string(),
                 wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-2",
@@ -290,7 +291,7 @@ pub fn Config() -> Element {
                     }
                 }
             }
-            Tile { title: "Modules and overlays",
+            Tile { title: "Modules and overlays", to: Route::ConfigTopic { topic: "modules".into() },
                 summary: "One module loaded, argon2 for password hashes; two overlays on the data, memberof and refint.".to_string(),
                 wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-2",
@@ -334,7 +335,7 @@ pub fn Config() -> Element {
                     }
                 }
             }
-            Tile { title: "Indexes",
+            Tile { title: "Indexes", to: Route::ConfigTopic { topic: "indexes".into() },
                 summary: "Six equality indexes on the data - objectClass, uid, cn, member, memberOf, entryUUID - so lookups do not read every entry.".to_string(),
                 wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-2",
@@ -377,7 +378,7 @@ pub fn Config() -> Element {
                     }
                 }
             }
-            Tile { title: "Listeners",
+            Tile { title: "Listeners", to: Route::ConfigTopic { topic: "listeners".into() },
                 summary: "slapd listens on 127.0.0.1 only - plain with StartTLS on 389, TLS on 636 - and on the local socket.".to_string(),
                 table { class: "table table-sm text-sm",
                     tbody {
@@ -396,7 +397,7 @@ pub fn Config() -> Element {
                     "TLS on both ports: TLS 1.2 or later (olcTLSProtocolMin 3.3), with a certificate from the local CA."
                 }
             }
-            Tile { title: "Schema",
+            Tile { title: "Schema", to: Route::ConfigTopic { topic: "schema".into() },
                 summary: "Three schema files: core, cosine and inetOrgPerson, loaded into cn=schema from the files OpenLDAP ships.".to_string(),
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "The schema defines which object classes and attributes entries may use. openldap.nix loads three of the schema files that come with OpenLDAP into cn=schema, in order, since each builds on the one before: core (the basics: person, organizationalUnit), cosine (uid, mail and other attributes from the COSINE pilot) and inetorgperson (inetOrgPerson, the usual class for people)."

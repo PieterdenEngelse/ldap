@@ -68,17 +68,32 @@ gate-rust: gate
 # restart, then the bundle swapped by rotation - see glpi-inv's deploy for
 # why that order.
 deploy: build-deploy build-frontend-deploy
-    mkdir -p ~/.local/lib/ldap
-    cp target/deploy/ldap-backend ~/.local/lib/ldap/.backend.new
-    mv -f ~/.local/lib/ldap/.backend.new ~/.local/lib/ldap/ldap-backend
-    rm -rf ~/.local/lib/ldap/web.new
-    cp -r target/dx/ldap-frontend/release/web/public ~/.local/lib/ldap/web.new
-    rm -rf ~/.local/lib/ldap/web.old
-    if [ -d ~/.local/lib/ldap/web ]; then mv ~/.local/lib/ldap/web ~/.local/lib/ldap/web.old; fi
-    mv ~/.local/lib/ldap/web.new ~/.local/lib/ldap/web
-    rm -rf ~/.local/lib/ldap/web.old
-    # Restart last, so the new binary starts with the new bundle in place.
-    systemctl --user restart ldap.service
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lib=~/.local/lib/ldap
+    mkdir -p "$lib"
+    # The backend reads the web bundle from disk on every request, so a new
+    # bundle is served at once, without a restart.
+    rm -rf "$lib/web.new" "$lib/web.old"
+    cp -r target/dx/ldap-frontend/release/web/public "$lib/web.new"
+    if [ -d "$lib/web" ]; then mv "$lib/web" "$lib/web.old"; fi
+    mv "$lib/web.new" "$lib/web"
+    rm -rf "$lib/web.old"
+    # The service is restarted only when the backend binary changed, and
+    # started when it is not running. Last, so it starts with the new bundle.
+    if cmp -s target/deploy/ldap-backend "$lib/ldap-backend"; then
+        if systemctl --user is-active --quiet ldap.service; then
+            echo "backend unchanged: ldap.service keeps running; new web bundle in place"
+        else
+            systemctl --user start ldap.service
+            echo "backend unchanged; ldap.service was not running: started it"
+        fi
+    else
+        cp target/deploy/ldap-backend "$lib/.backend.new"
+        mv -f "$lib/.backend.new" "$lib/ldap-backend"
+        systemctl --user restart ldap.service
+        echo "backend changed: restarted ldap.service"
+    fi
 
 # The env file is written only if absent - it may hold settings by now. Then
 # `just deploy` puts the binary and bundle where the unit expects them.

@@ -1,0 +1,724 @@
+//! A Config sub-page: one tile per setting of its topic, each with its
+//! current value (read with the admin identity), an editor, and the change
+//! prepared from the edit. The settings come from the dictionary below - what
+//! OpenLDAP offers - not from what one server happens to set.
+use super::change::{ldif_add, ldif_modify, nix_assign, nix_entry, ApplyNote, Prepared};
+use super::tile::PRE;
+use crate::api::{self, AdminInfo, AdminTree};
+use crate::app::Route;
+use crate::components::{InfoButton, INFO_PARA_CLASS};
+use dioxus::prelude::*;
+use dioxus_router::Link;
+
+/// Which entry of cn=config a setting is on.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    Global,
+    Frontend,
+    /// Every database holding data (has a suffix), one tile each.
+    DataDb,
+    Modules,
+    Overlay(&'static str),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Text,
+    Number,
+    /// Several values, one per line.
+    Lines,
+    Choice(&'static [&'static str]),
+    Choices(&'static [&'static str]),
+}
+
+struct SettingDef {
+    topic: &'static str,
+    attr: &'static str,
+    place: Place,
+    kind: Kind,
+    /// OpenLDAP's own default, when the attribute is not set.
+    default: &'static str,
+    /// One line: what it controls.
+    what: &'static str,
+    /// The info modal: how to edit it and why one would.
+    how: &'static str,
+}
+
+const LOG_LEVELS: &[&str] = &[
+    "none", "stats", "stats2", "conns", "acl", "filter", "config", "sync", "trace", "args",
+    "packets", "BER", "parse", "shell", "any",
+];
+const DISALLOWS: &[&str] = &[
+    "bind_anon",
+    "bind_simple",
+    "tls_2_anon",
+    "tls_authc",
+    "proxy_authz_non_critical",
+    "dontusecopy_non_critical",
+];
+const ALLOWS: &[&str] = &[
+    "bind_v2",
+    "bind_anon_cred",
+    "bind_anon_dn",
+    "update_anon",
+    "proxy_authz_anon",
+];
+const REQUIRES: &[&str] = &["none", "bind", "LDAPv3", "authc", "SASL", "strong"];
+const TLS_MIN: &[&str] = &["3.1", "3.2", "3.3", "3.4"];
+const BOOL: &[&str] = &["TRUE", "FALSE"];
+const HASHES: &[&str] = &[
+    "{SSHA}",
+    "{ARGON2}",
+    "{PBKDF2-SHA512}",
+    "{SSHA512}",
+    "{CRYPT}",
+];
+const DANGLING: &[&str] = &["ignore", "drop", "error"];
+
+const SETTINGS: &[SettingDef] = &[
+    // --- cn=config: the server as a whole
+    SettingDef { topic: "cn-config", attr: "olcLogLevel", place: Place::Global, kind: Kind::Choices(LOG_LEVELS), default: "stats",
+        what: "what slapd writes to its log",
+        how: "Tick the kinds of message slapd should log. stats - one line per connection, operation and result - is what you want day to day: enough to see who did what and how it ended. Add acl to see which access rule decided each request while you debug the rules, stats2 to see every entry a search returns; both are loud, so take them out again. none logs only what must always be logged.\n\nThe log goes to syslog, on systemd machines the journal." },
+    SettingDef { topic: "cn-config", attr: "olcIdleTimeout", place: Place::Global, kind: Kind::Number, default: "0",
+        what: "seconds before an idle client connection is closed; 0 never",
+        how: "A number of seconds. Clients that open a connection and forget it - a crashed program, a pool that keeps connections forever - hold a file descriptor and a little memory each. A timeout of a few minutes (300) frees them; clients that keep a connection on purpose reconnect. 0, the default, never closes one." },
+    SettingDef { topic: "cn-config", attr: "olcThreads", place: Place::Global, kind: Kind::Number, default: "16",
+        what: "worker threads handling requests at the same time",
+        how: "The number of threads slapd uses for operations. The default of 16 suits most servers; raise it only for many clients making slow requests at once, on a machine with the cores for it. More threads than the database can use only add contention." },
+    SettingDef { topic: "cn-config", attr: "olcTLSProtocolMin", place: Place::Global, kind: Kind::Choice(TLS_MIN), default: "none (whatever the TLS library allows)",
+        what: "the oldest TLS version slapd accepts: 3.3 is TLS 1.2, 3.4 TLS 1.3",
+        how: "The version as SSL numbers it: 3.1 TLS 1.0, 3.2 TLS 1.1, 3.3 TLS 1.2, 3.4 TLS 1.3. TLS 1.0 and 1.1 are broken and switched off by current browsers; 3.3 keeps every client from the last ten years working. 3.4 only once every client speaks TLS 1.3." },
+    SettingDef { topic: "cn-config", attr: "olcTLSCipherSuite", place: Place::Global, kind: Kind::Text, default: "the TLS library's own list",
+        what: "which ciphers TLS may use",
+        how: "A cipher string in the TLS library's syntax - OpenSSL's, for an OpenLDAP built with it, such as HIGH:!aNULL:!MD5. Usually best left unset, so the library's maintained defaults apply; set it only to meet a policy that names ciphers." },
+    SettingDef { topic: "cn-config", attr: "olcSecurity", place: Place::Global, kind: Kind::Text, default: "none",
+        what: "minimum encryption strength (ssf) for binds, updates or everything",
+        how: "Space-separated conditions, each a kind and a strength in bits: simple_bind=128 refuses a password bind on a connection weaker than 128-bit TLS, update_ssf=128 the same for changes, ssf=128 for every operation. The local socket counts as olcLocalSSF. simple_bind=128 is the one to set before a server listens on a network: no password then ever crosses in plain text." },
+    SettingDef { topic: "cn-config", attr: "olcDisallows", place: Place::Global, kind: Kind::Choices(DISALLOWS), default: "none",
+        what: "features to switch off",
+        how: "bind_anon refuses anonymous binds, so every client must log in (pair it with olcRequires authc to stop anonymous operations entirely). bind_simple refuses password binds altogether - only SASL then. tls_2_anon drops a logged-in identity back to anonymous on StartTLS; tls_authc refuses StartTLS after a bind. The two *_non_critical items refuse those controls unless marked critical." },
+    SettingDef { topic: "cn-config", attr: "olcAllows", place: Place::Global, kind: Kind::Choices(ALLOWS), default: "none",
+        what: "features off by default to switch on",
+        how: "Each loosens something on purpose: bind_v2 accepts LDAPv2 clients, bind_anon_cred a bind with credentials but no dn, bind_anon_dn a dn without a password (an unauthenticated bind), update_anon changes by anonymous clients, proxy_authz_anon proxied authorisation for anonymous. Leave them off unless an old client needs one." },
+    SettingDef { topic: "cn-config", attr: "olcRequires", place: Place::Global, kind: Kind::Choices(REQUIRES), default: "none",
+        what: "conditions every operation must meet",
+        how: "authc requires a logged-in identity for every operation - no more anonymous reading; bind requires a bind first; LDAPv3 refuses version 2; SASL a SASL bind; strong a strong login. Mind that a requirement also stops monitoring that reads anonymously, such as this app's status light without an admin identity." },
+    SettingDef { topic: "cn-config", attr: "olcLocalSSF", place: Place::Global, kind: Kind::Number, default: "71",
+        what: "how strong slapd counts the local socket, in bits",
+        how: "The local socket never crosses a network, so slapd treats it as encrypted; this is the strength it assumes. Keep it at or above any olcSecurity requirement, or local tools on the socket get refused." },
+    // --- databases
+    SettingDef { topic: "databases", attr: "olcPasswordHash", place: Place::Frontend, kind: Kind::Choice(HASHES), default: "{SSHA}",
+        what: "how a password set through LDAP (ldappasswd) is stored",
+        how: "The hash scheme slapd uses when a password is changed with the Password Modify operation. {SSHA} - salted SHA-1 - is the default and fast to guess on modern hardware; {ARGON2} is slow and memory-hard on purpose, and needs the argon2 module loaded; {PBKDF2-SHA512} needs pw-pbkdf2. Existing hashes stay as they are until each password is changed." },
+    SettingDef { topic: "databases", attr: "olcDbMaxSize", place: Place::DataDb, kind: Kind::Number, default: "10485760 (10 MiB)",
+        what: "the LMDB file's ceiling, in bytes",
+        how: "LMDB maps its whole file into memory and needs its ceiling set in advance. When the data reaches it, every write fails until it is raised. Set it far above what you expect - 1073741824 is 1 GiB - since the file only grows as data comes in. Raising it is safe at any time; lowering it below the data is not possible." },
+    SettingDef { topic: "databases", attr: "olcSizeLimit", place: Place::DataDb, kind: Kind::Text, default: "500",
+        what: "most entries one search may return",
+        how: "A number, unlimited, or separate soft and hard limits (size.soft=500 size.hard=5000). It stops a careless (objectClass=*) from pulling the whole tree; a client that needs more pages through the results with the paged-results control. olcLimits can give one identity - a sync job - more than everyone else." },
+    SettingDef { topic: "databases", attr: "olcTimeLimit", place: Place::DataDb, kind: Kind::Text, default: "3600",
+        what: "most seconds one search may run",
+        how: "A number of seconds, or unlimited. A guard against searches that would run long on an unindexed filter; with sensible indexes it is never reached." },
+    SettingDef { topic: "databases", attr: "olcReadOnly", place: Place::DataDb, kind: Kind::Choice(BOOL), default: "FALSE",
+        what: "refuse every change to this database",
+        how: "TRUE makes the database answer every add, modify and delete with unwilling to perform, while reads go on. Useful during a migration or a backup you want consistent, then set back to FALSE." },
+    SettingDef { topic: "databases", attr: "olcDbMaxReaders", place: Place::DataDb, kind: Kind::Number, default: "126",
+        what: "LMDB reader slots: threads reading at the same time",
+        how: "Each thread reading the database takes a slot. The default is plenty unless olcThreads is raised far; it takes effect only when slapd restarts." },
+    SettingDef { topic: "databases", attr: "olcDbNoSync", place: Place::DataDb, kind: Kind::Choice(BOOL), default: "FALSE",
+        what: "skip flushing writes to disk",
+        how: "TRUE makes writes much faster by not waiting for the disk - and a power cut can then lose the last changes. Only for bulk loads you can redo; keep FALSE otherwise." },
+    SettingDef { topic: "databases", attr: "olcRootDN", place: Place::DataDb, kind: Kind::Text, default: "none",
+        what: "the identity that passes every access rule of this database",
+        how: "A dn - or, as on a server administered over the socket, root's peercred name gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth. Overlays such as refint make their fixes as this identity. With olcRootPW it can log in with a password; without, only a SASL identity equal to it reaches it." },
+    SettingDef { topic: "databases", attr: "olcLimits", place: Place::DataDb, kind: Kind::Lines, default: "none",
+        what: "size and time limits for particular identities",
+        how: "One rule per line: who, then limits - dn.exact=\"cn=svc-glpi,ou=services,dc=example,dc=local\" size=unlimited lets one service account read everything while olcSizeLimit holds for the rest. Rules are tried in order, first match wins." },
+    SettingDef { topic: "databases", attr: "olcAccess", place: Place::DataDb, kind: Kind::Lines, default: "none - and with no rule at all, OpenLDAP lets everyone read everything",
+        what: "the access rules: who may do what with which entries",
+        how: "One rule per line, each starting with its order number in braces: {0}to * by ... . The first rule whose to matches decides, so specific rules go above general ones. A mistake can lock everyone out but the root dn, which passes regardless - test a new list with slapacl before applying it. The Security page's Authorisation tile explains the syntax." },
+    // --- modules and overlays
+    SettingDef { topic: "modules", attr: "olcModuleLoad", place: Place::Modules, kind: Kind::Lines, default: "none",
+        what: "modules slapd loads from olcModulePath",
+        how: "One module per line, by file name without .so: argon2, pw-pbkdf2, a backend or an overlay built as a module. Loading takes effect at once; unloading needs a restart. What a module adds - a hash scheme, an overlay - is used through its own setting afterwards." },
+    SettingDef { topic: "modules", attr: "olcMemberOfRefInt", place: Place::Overlay("memberof"), kind: Kind::Choice(BOOL), default: "FALSE",
+        what: "memberof: fix memberOf when a group is renamed or deleted",
+        how: "TRUE makes memberof update the memberOf values on users when a group's dn changes or the group goes. It does not remove a deleted user from groups' member lists - that is refint's job." },
+    SettingDef { topic: "modules", attr: "olcMemberOfGroupOC", place: Place::Overlay("memberof"), kind: Kind::Text, default: "groupOfNames",
+        what: "memberof: the object class of groups",
+        how: "Only entries of this class count as groups. groupOfNames is the usual one; groupOfUniqueNames needs olcMemberOfMemberAD set to uniqueMember as well." },
+    SettingDef { topic: "modules", attr: "olcMemberOfMemberAD", place: Place::Overlay("memberof"), kind: Kind::Text, default: "member",
+        what: "memberof: the group's attribute listing its members",
+        how: "The attribute on groups whose values are the members' dns: member for groupOfNames, uniqueMember for groupOfUniqueNames." },
+    SettingDef { topic: "modules", attr: "olcMemberOfMemberOfAD", place: Place::Overlay("memberof"), kind: Kind::Text, default: "memberOf",
+        what: "memberof: the attribute written on members",
+        how: "The attribute memberof writes on each member, naming its groups. memberOf is what clients such as GLPI filter on; change it only to fit a schema that names it differently." },
+    SettingDef { topic: "modules", attr: "olcMemberOfDangling", place: Place::Overlay("memberof"), kind: Kind::Choice(DANGLING), default: "ignore",
+        what: "memberof: what to do with a member dn that does not exist",
+        how: "ignore accepts it, drop removes it silently, error refuses the change. error keeps groups clean but makes adding a group before its members fail." },
+    SettingDef { topic: "modules", attr: "olcRefintAttribute", place: Place::Overlay("refint"), kind: Kind::Lines, default: "none",
+        what: "refint: attributes whose dns are kept pointing at live entries",
+        how: "One attribute per line, such as member or manager. When an entry is renamed, every such value naming it is changed; when it is deleted, removed. Each listed attribute should be indexed (eq), or every delete searches the whole tree." },
+    SettingDef { topic: "modules", attr: "olcRefintNothing", place: Place::Overlay("refint"), kind: Kind::Text, default: "none",
+        what: "refint: the value put in when the last one is removed",
+        how: "groupOfNames must have at least one member, so removing a group's last member would fail. With a placeholder dn here - cn=nobody,... - refint writes that instead." },
+    // --- indexes
+    SettingDef { topic: "indexes", attr: "olcDbIndex", place: Place::DataDb, kind: Kind::Lines, default: "none",
+        what: "which attributes are indexed, and for which filters",
+        how: "One line per index: attributes, then index types - uid eq, cn eq,sub, mail pres,eq. Index what searches filter on: objectClass, the login attribute, group membership. An added index is built in the background while slapd keeps answering; until it is done, searches on it are slow. slapd logs not indexed for filters that would need one." },
+];
+
+/// Known schema files shipped with OpenLDAP: name, what it adds.
+const SCHEMA_FILES: [(&str, &str); 12] = [
+    (
+        "core",
+        "the basics: person, organizationalUnit, the X.500 attributes",
+    ),
+    (
+        "cosine",
+        "uid, mail and others from the COSINE pilot; needs core",
+    ),
+    (
+        "inetorgperson",
+        "inetOrgPerson, the usual class for people; needs cosine",
+    ),
+    ("nis", "posixAccount, posixGroup: Unix logins from LDAP"),
+    ("misc", "mail routing: inetLocalMailRecipient"),
+    ("dyngroup", "groups by URL: groupOfURLs"),
+    (
+        "ppolicy",
+        "the password policy classes (built in since 2.5)",
+    ),
+    ("collective", "collective attributes shared down a subtree"),
+    ("duaconf", "client configuration profiles"),
+    ("java", "Java objects in the directory"),
+    ("openldap", "OpenLDAP's own example classes"),
+    ("pmi", "X.509 privilege management"),
+];
+
+/// Overlays that can be added: name, what it does, the object class of its
+/// configuration entry.
+const ADDABLE_OVERLAYS: [(&str, &str, &str); 8] = [
+    (
+        "ppolicy",
+        "password policy: lockout, expiry, history",
+        "olcPPolicyConfig",
+    ),
+    (
+        "unique",
+        "refuse a value another entry already has",
+        "olcUniqueConfig",
+    ),
+    (
+        "syncprov",
+        "let other servers replicate from this one",
+        "olcSyncProvConfig",
+    ),
+    (
+        "accesslog",
+        "log every change as an entry",
+        "olcAccessLogConfig",
+    ),
+    (
+        "auditlog",
+        "log every change as LDIF to a file",
+        "olcAuditlogConfig",
+    ),
+    (
+        "dynlist",
+        "groups whose members are a search",
+        "olcDynListConfig",
+    ),
+    (
+        "memberof",
+        "memberOf on members of groups",
+        "olcMemberOfConfig",
+    ),
+    (
+        "refint",
+        "keep dn values pointing at live entries",
+        "olcRefintConfig",
+    ),
+];
+
+/// Topic slug: title, intro.
+pub(super) const TOPICS: [(&str, &str, &str); 7] = [
+    ("cn-config", "cn=config", "Settings on cn=config itself: the server as a whole - logging, connections, TLS, and the security conditions every client must meet."),
+    ("nixos", "NixOS", "Whether this server's cn=config is declared in a NixOS file, and how a prepared change reaches it."),
+    ("databases", "Databases", "Settings of each database holding data, and the frontend's defaults for all of them."),
+    ("modules", "Modules and overlays", "The modules slapd loads, and the settings of each overlay on the data."),
+    ("indexes", "Indexes", "Which attributes each database indexes."),
+    ("listeners", "Listeners", "Where slapd accepts connections."),
+    ("schema", "Schema", "The schema loaded into cn=schema, and loading another file."),
+];
+
+/// The entries a setting applies to: (dn, read from the server). Without a
+/// readable cn=config, the usual dn, marked not read.
+fn targets(place: Place, tree: &AdminTree) -> Vec<(String, bool)> {
+    let read = !tree.entries.is_empty();
+    let found: Vec<String> = match place {
+        Place::Global => tree
+            .entry("cn=config")
+            .map(|e| e.dn())
+            .into_iter()
+            .collect(),
+        Place::Frontend => tree
+            .entries
+            .iter()
+            .filter(|e| {
+                e.dn()
+                    .to_ascii_lowercase()
+                    .starts_with("olcdatabase={-1}frontend,")
+            })
+            .map(|e| e.dn())
+            .collect(),
+        Place::DataDb => tree
+            .entries
+            .iter()
+            .filter(|e| e.first("olcSuffix").is_some() && e.dn().starts_with("olcDatabase="))
+            .map(|e| e.dn())
+            .collect(),
+        Place::Modules => tree
+            .entries
+            .iter()
+            .filter(|e| {
+                e.values("objectClass")
+                    .iter()
+                    .any(|c| c.eq_ignore_ascii_case("olcModuleList"))
+            })
+            .map(|e| e.dn())
+            .collect(),
+        Place::Overlay(name) => tree
+            .entries
+            .iter()
+            .filter(|e| {
+                e.first("olcOverlay")
+                    .is_some_and(|o| o.rsplit('}').next() == Some(name))
+            })
+            .map(|e| e.dn())
+            .collect(),
+    };
+    if read {
+        return found.into_iter().map(|d| (d, true)).collect();
+    }
+    let usual = match place {
+        Place::Global => "cn=config".to_string(),
+        Place::Frontend => "olcDatabase={-1}frontend,cn=config".to_string(),
+        Place::DataDb => "olcDatabase={1}mdb,cn=config".to_string(),
+        Place::Modules => "cn=module{0},cn=config".to_string(),
+        Place::Overlay(n) => format!("olcOverlay={{0}}{n},olcDatabase={{1}}mdb,cn=config"),
+    };
+    vec![(usual, false)]
+}
+
+#[component]
+pub fn ConfigTopic(topic: String) -> Element {
+    let tree = use_resource(api::admin_config);
+    let Some((slug, title, intro)) = TOPICS.iter().find(|t| t.0 == topic).copied() else {
+        return rsx! { p { "No such config topic: {topic}" } };
+    };
+    let t = match &*tree.read() {
+        None => return rsx! { p { class: "opacity-70", "Reading cn=config…" } },
+        Some(Err(e)) => return rsx! { p { class: "text-error", "Backend unreachable: {e}" } },
+        Some(Ok(t)) => t.clone(),
+    };
+
+    rsx! {
+        div { class: "mb-2 flex items-baseline gap-3",
+            Link { class: "link link-primary text-sm", to: Route::Config {}, "Config" }
+            span { class: "text-base-content/50", "/" }
+            h1 { class: "text-2xl font-semibold", "{title}" }
+        }
+        p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
+        AdminState { admin: t.admin.clone(), what: "cn=config" }
+        div { class: "flex flex-wrap items-start gap-4",
+            match slug {
+                "nixos" => rsx! { NixosTiles { tree: t.clone() } },
+                "listeners" => rsx! { ListenerTiles { nixos: t.nixos_config.clone() } },
+                "schema" => rsx! { SchemaTiles { tree: t.clone() } },
+                _ => rsx! {},
+            }
+            for (i , def) in SETTINGS.iter().enumerate().filter(|(_, d)| d.topic == slug) {
+                for (dn , read) in targets(def.place, &t) {
+                    SettingTile {
+                        key: "{i}-{dn}",
+                        index: i,
+                        dn: dn.clone(),
+                        current: if read { Some(t.entry(&dn).map(|e| e.values(def.attr)).unwrap_or_default()) } else { None },
+                        nixos: t.nixos_config.clone(),
+                        looks_nixos: t.looks_nixos,
+                    }
+                }
+            }
+            if slug == "modules" {
+                AddOverlay { nixos: t.nixos_config.clone(), looks_nixos: t.looks_nixos }
+            }
+        }
+    }
+}
+
+/// Whether the current values could be read, and if not, why.
+#[component]
+pub(super) fn AdminState(admin: AdminInfo, what: &'static str) -> Element {
+    if admin.configured && admin.error.is_none() {
+        return rsx! {
+            p { class: "mb-4 text-xs text-base-content/60",
+                "Current values read from {what} as {admin.identity.clone().unwrap_or_default()}, over {admin.url.clone().unwrap_or_default()}."
+            }
+        };
+    }
+    let (head, body) = if !admin.configured {
+        (
+            "Current values unknown".to_string(),
+            format!("The app has no admin identity, so it cannot read {what}; the tiles show OpenLDAP's defaults. Set LDAP_APP_ADMIN_URL in the backend's environment - ldapi:/// for the local socket with no password, or a URL with LDAP_APP_ADMIN_BIND_DN - and give that identity read access to {what}."),
+        )
+    } else {
+        (
+            format!("{what} could not be read"),
+            format!(
+                "{} - as {}. If the server answers no such object, its access rules do not let this identity read {what}.",
+                admin.error.clone().unwrap_or_default(),
+                admin.identity.clone().unwrap_or_else(|| "no identity".into())
+            ),
+        )
+    };
+    rsx! {
+        div { class: "mb-4 max-w-3xl rounded-box border border-warning/50 p-3 text-sm",
+            div { class: "font-medium text-warning", "{head}" }
+            div { class: "mt-1 text-base-content/80", "{body}" }
+        }
+    }
+}
+
+fn normalise(v: &[String]) -> Vec<String> {
+    v.iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+#[component]
+fn SettingTile(
+    index: usize,
+    dn: String,
+    /// None: not read. Some(empty): read, and not set.
+    current: Option<Vec<String>>,
+    nixos: Option<String>,
+    looks_nixos: bool,
+) -> Element {
+    let def = &SETTINGS[index];
+    let initial = current.clone().unwrap_or_default();
+    let mut text = use_signal(|| initial.join("\n"));
+    let mut picked = use_signal(|| initial.clone());
+
+    let edited: Vec<String> = match def.kind {
+        Kind::Choices(_) => picked(),
+        Kind::Lines => normalise(&text().lines().map(str::to_string).collect::<Vec<_>>()),
+        _ => normalise(&[text()]),
+    };
+    let changed = match &current {
+        Some(c) => normalise(c) != edited,
+        None => !edited.is_empty(),
+    };
+    let multi = matches!(def.kind, Kind::Lines | Kind::Choices(_));
+    let shown = match &current {
+        None => "not read".to_string(),
+        Some(c) if c.is_empty() => format!("not set - default {}", def.default),
+        Some(c) => c.join(if multi { " · " } else { "" }),
+    };
+    let input_class = "input input-sm input-bordered mt-2 w-full font-mono text-xs";
+
+    rsx! {
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "font-mono text-sm font-semibold", "{def.attr}" }
+                    InfoButton { title: def.attr.to_string(), body: def.how.to_string(),
+                        p { class: INFO_PARA_CLASS, "Default when not set: {def.default}." }
+                        ApplyNote {}
+                    }
+                }
+                p { class: "text-sm text-base-content/80", "{def.what}" }
+                p { class: "break-all font-mono text-xs text-base-content/50", "{dn}" }
+                p { class: "text-xs",
+                    span { class: "text-base-content/60", "Now: " }
+                    span { class: "font-mono", "{shown}" }
+                }
+                match def.kind {
+                    Kind::Choices(options) => rsx! {
+                        div { class: "mt-2 flex flex-wrap gap-x-4 gap-y-1",
+                            for o in options.iter() {
+                                label { key: "{o}", class: "flex cursor-pointer items-center gap-1.5 text-xs",
+                                    input {
+                                        r#type: "checkbox",
+                                        class: "checkbox checkbox-xs",
+                                        checked: picked().iter().any(|p| p.eq_ignore_ascii_case(o)),
+                                        onchange: move |e: Event<FormData>| {
+                                            let mut v = picked();
+                                            v.retain(|p| !p.eq_ignore_ascii_case(o));
+                                            if e.checked() { v.push(o.to_string()); }
+                                            picked.set(v);
+                                        },
+                                    }
+                                    span { class: "font-mono", "{o}" }
+                                }
+                            }
+                        }
+                    },
+                    Kind::Choice(options) => rsx! {
+                        select {
+                            class: "select select-sm select-bordered mt-2 w-full font-mono text-xs",
+                            value: "{text}",
+                            onchange: move |e: Event<FormData>| text.set(e.value()),
+                            option { value: "", "(not set)" }
+                            for o in options.iter() {
+                                option { key: "{o}", value: "{o}", "{o}" }
+                            }
+                        }
+                    },
+                    Kind::Lines => rsx! {
+                        textarea {
+                            class: "textarea textarea-bordered mt-2 w-full font-mono text-xs leading-relaxed",
+                            rows: "{(text().lines().count() + 1).clamp(2, 8)}",
+                            value: "{text}",
+                            placeholder: "one value per line",
+                            oninput: move |e: Event<FormData>| text.set(e.value()),
+                        }
+                    },
+                    Kind::Number => rsx! {
+                        input { class: input_class, r#type: "number", value: "{text}", placeholder: "{def.default}",
+                            oninput: move |e: Event<FormData>| text.set(e.value()) }
+                    },
+                    Kind::Text => rsx! {
+                        input { class: input_class, value: "{text}", placeholder: "{def.default}",
+                            oninput: move |e: Event<FormData>| text.set(e.value()) }
+                    },
+                }
+                if changed {
+                    Prepared {
+                        ldif: ldif_modify(&dn, def.attr, &edited),
+                        nix: nix_assign(&dn, def.attr, &edited, multi),
+                        nixos: nixos.clone(),
+                        looks_nixos,
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn AddOverlay(nixos: Option<String>, looks_nixos: bool) -> Element {
+    let mut pick = use_signal(String::new);
+    let chosen = ADDABLE_OVERLAYS.iter().find(|o| o.0 == pick());
+    rsx! {
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "text-sm font-semibold", "Add an overlay" }
+                    InfoButton { title: "Adding an overlay",
+                        body: "An overlay is added as a new child entry of the database it works on, named olcOverlay={{n}}name; n fixes its place in the stack, so overlays that depend on others go after them. The entry's object class says which overlay it is, and its settings are attributes on it - add them once the entry exists, from this page.\n\nAll overlays listed here are built into OpenLDAP 2.6; a build that has them as modules needs the module loaded first (olcModuleLoad).",
+                        ApplyNote {}
+                    }
+                }
+                p { class: "text-sm text-base-content/80", "Pick one to prepare its entry on the data database." }
+                select {
+                    class: "select select-sm select-bordered mt-2 w-full text-xs",
+                    onchange: move |e: Event<FormData>| pick.set(e.value()),
+                    option { value: "", "(choose)" }
+                    for (name , what , _) in ADDABLE_OVERLAYS {
+                        option { key: "{name}", value: "{name}", "{name} - {what}" }
+                    }
+                }
+                if let Some((name, _, class)) = chosen {
+                    {
+                        let dn = format!("olcOverlay={{9}}{name},olcDatabase={{1}}mdb,cn=config");
+                        let attrs = [("objectClass", "olcOverlayConfig".to_string()), ("objectClass", class.to_string()), ("olcOverlay", format!("{{9}}{name}"))];
+                        rsx! {
+                            p { class: "mt-2 text-xs text-base-content/60",
+                                "{{9}} puts it last in the stack and olcDatabase={{1}}mdb is the usual data database: adjust both to the server."
+                            }
+                            Prepared {
+                                ldif: ldif_add(&dn, &attrs),
+                                nix: nix_entry(&dn, &attrs),
+                                nixos: nixos.clone(),
+                                looks_nixos,
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn NixosTiles(tree: AdminTree) -> Element {
+    let detected = if tree.entries.is_empty() {
+        "unknown - cn=config could not be read".to_string()
+    } else if tree.looks_nixos {
+        "yes: cn=config names files in /nix/store".to_string()
+    } else {
+        "no: cn=config names no file in /nix/store".to_string()
+    };
+    rsx! {
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "font-mono text-sm font-semibold", "LDAP_APP_NIXOS_CONFIG" }
+                    InfoButton { title: "LDAP_APP_NIXOS_CONFIG",
+                        body: "A setting of this app, not of slapd: the path of the NixOS file that declares services.openldap. Set it in the backend's environment (~/.config/ldap/env) when the server is NixOS-managed, then restart the backend. Every prepared change then also shows its NixOS form and the rebuild command.\n\nWhy it matters: NixOS rebuilds cn=config read-only from that file at every start, so a change made with ldapmodify does not last. The app only names the file - it never writes it." }
+                }
+                p { class: "text-xs",
+                    span { class: "text-base-content/60", "Now: " }
+                    span { class: "font-mono", {tree.nixos_config.clone().unwrap_or_else(|| "not set".into())} }
+                }
+            }
+        }
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "text-sm font-semibold", "Looks NixOS-managed" }
+                    InfoButton { title: "Detecting NixOS",
+                        body: "When cn=config can be read, the app looks for values naming files in /nix/store - the module path, certificates, schema files. Such paths only exist on NixOS, so a server that has them is almost surely configured by a NixOS module. If LDAP_APP_NIXOS_CONFIG is not set on such a server, every prepared change carries a warning that ldapmodify alone will not last." }
+                }
+                p { class: "text-xs",
+                    span { class: "text-base-content/60", "Now: " }
+                    span { class: "font-mono", "{detected}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ListenerTiles(nixos: Option<String>) -> Element {
+    let monitor = use_resource(api::admin_monitor);
+    let urls: Vec<String> = match &*monitor.read() {
+        Some(Ok(t)) => t
+            .entries
+            .iter()
+            .filter(|e| {
+                e.dn()
+                    .to_ascii_lowercase()
+                    .ends_with("cn=listeners,cn=monitor")
+            })
+            .flat_map(|e| e.values("labeledURI"))
+            .collect(),
+        _ => vec![],
+    };
+    let nix = nixos.as_ref().map(|f| {
+        format!(
+            "# in {f}\nservices.openldap.urlList = [ {} ];",
+            if urls.is_empty() {
+                "\"ldap:///\" \"ldapi:///\"".to_string()
+            } else {
+                urls.iter()
+                    .map(|u| format!("\"{u}\""))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }
+        )
+    });
+    rsx! {
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "text-sm font-semibold", "Listening on" }
+                    InfoButton { title: "Listeners",
+                        body: "Where slapd accepts connections is not in cn=config: it is slapd's -h option, a list of URLs given when it starts - ldap:/// for every address on port 389, ldap://127.0.0.1/ for this machine only, ldaps:/// for TLS on 636, ldapi:/// for the local socket. So it cannot be changed with ldapmodify.\n\nWhere -h is set depends on the system: SLAPD_SERVICES in /etc/default/slapd on Debian and Ubuntu, SLAPD_URLS in /etc/sysconfig/slapd on Red Hat, services.openldap.urlList on NixOS. A change takes effect when slapd restarts. Before listening beyond 127.0.0.1, require TLS for binds (olcSecurity) and decide on anonymous reading." }
+                }
+                if urls.is_empty() {
+                    p { class: "text-xs text-base-content/60", "The live list comes from cn=Monitor, which the admin identity cannot read." }
+                } else {
+                    for u in urls.iter() {
+                        p { key: "{u}", class: "font-mono text-xs", "{u}" }
+                    }
+                }
+                if let Some(n) = nix {
+                    p { class: "mt-2 text-xs text-base-content/70", "On NixOS the list is urlList; edit it, then sudo nixos-rebuild switch:" }
+                    pre { class: PRE, "{n}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn SchemaTiles(tree: AdminTree) -> Element {
+    let loaded: Vec<(String, String)> = tree
+        .entries
+        .iter()
+        .filter(|e| {
+            e.dn()
+                .to_ascii_lowercase()
+                .ends_with(",cn=schema,cn=config")
+        })
+        .map(|e| {
+            (
+                e.first("cn").unwrap_or_default(),
+                e.first("olcAttributeTypes;count")
+                    .unwrap_or_else(|| "0".into()),
+            )
+        })
+        .collect();
+    let mut pick = use_signal(String::new);
+    let is_loaded = |name: &str| {
+        loaded
+            .iter()
+            .any(|(cn, _)| cn.rsplit('}').next() == Some(name))
+    };
+    let choice = SCHEMA_FILES.iter().find(|f| f.0 == pick());
+    rsx! {
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "text-sm font-semibold", "Loaded" }
+                    InfoButton { title: "Loaded schema",
+                        body: "Each schema file becomes one child of cn=schema, numbered in load order: {{0}}core, {{1}}cosine and so on. A file that builds on another must come after it. Once loaded, a schema stays in cn=config - removing one is not supported while entries use it." }
+                }
+                if loaded.is_empty() {
+                    p { class: "text-xs text-base-content/60", "cn=schema could not be read." }
+                }
+                for (cn , count) in loaded.iter() {
+                    p { key: "{cn}", class: "text-xs",
+                        span { class: "font-mono", "{cn}" }
+                        span { class: "text-base-content/60", " - {count} attribute types" }
+                    }
+                }
+            }
+        }
+        div { class: "card w-full max-w-md bg-base-100 shadow",
+            div { class: "card-body gap-1 p-4",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "text-sm font-semibold", "Load a schema file" }
+                    InfoButton { title: "Loading a schema file",
+                        body: "OpenLDAP ships its schema files as LDIF, ready to add to cn=schema with ldapadd; where they are depends on the system - /etc/openldap/schema on many, /etc/ldap/schema on Debian, the package's etc/schema on NixOS. Load a file only when entries need its classes or attributes, and after the files it depends on.\n\nOn NixOS a schema file is one more path in services.openldap.settings.children.\"cn=schema\".includes.",
+                        ApplyNote {}
+                    }
+                }
+                select {
+                    class: "select select-sm select-bordered mt-2 w-full text-xs",
+                    onchange: move |e: Event<FormData>| pick.set(e.value()),
+                    option { value: "", "(choose)" }
+                    for (name , what) in SCHEMA_FILES {
+                        option { key: "{name}", value: "{name}", disabled: is_loaded(name),
+                            if is_loaded(name) { "{name} - loaded" } else { "{name} - {what}" }
+                        }
+                    }
+                }
+                if let Some((name, _)) = choice {
+                    div { class: "mt-3 rounded-box border border-base-300 p-3",
+                        div { class: "text-sm font-semibold", "Prepared change" }
+                        pre { class: PRE, "sudo ldapadd -Y EXTERNAL -H ldapi:/// -f /etc/openldap/schema/{name}.ldif" }
+                        if let Some(file) = tree.nixos_config.clone() {
+                            p { class: "mt-2 text-xs text-base-content/70", "On NixOS, in {file}, then sudo nixos-rebuild switch:" }
+                            pre { class: PRE, "services.openldap.settings.children.\"cn=schema\".includes = [\n  # ...the files already there, then:\n  \"${{pkgs.openldap}}/etc/schema/{name}.ldif\"\n];" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

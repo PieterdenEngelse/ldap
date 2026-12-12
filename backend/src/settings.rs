@@ -53,6 +53,31 @@ pub const SETTINGS: &[Setting] = &[
         help: "PEM file of extra CA certificates to trust for ldaps:// and StartTLS, on top of the system's - e.g. /var/lib/local-ca/ca.pem, the CA that signs this box's slapd certificate.",
     },
     Setting {
+        name: "LDAP_APP_ADMIN_URL",
+        default: None,
+        help: "Optional admin connection, for the Config and Monitor pages' live values (cn=config, cn=Monitor). ldapi:/// is the server's local socket with SASL EXTERNAL - no password, the app must run on the server's machine, and the server's access rules must let this user's peercred identity read. An ldap:// or ldaps:// URL needs LDAP_APP_ADMIN_BIND_DN. Unset: those pages show documented defaults.",
+    },
+    Setting {
+        name: "LDAP_APP_ADMIN_BIND_DN",
+        default: None,
+        help: "Bind DN for LDAP_APP_ADMIN_URL, an account with read access to cn=config and cn=Monitor. Unset: SASL EXTERNAL.",
+    },
+    Setting {
+        name: "LDAP_APP_ADMIN_PASSWORD",
+        default: None,
+        help: "Password for LDAP_APP_ADMIN_BIND_DN. Keep it in the env file (chmod 600), never in the repository.",
+    },
+    Setting {
+        name: "LDAP_APP_NIXOS_CONFIG",
+        default: None,
+        help: "The NixOS file declaring services.openldap, e.g. /etc/nixos/openldap.nix. Set: each prepared config change is also shown in its NixOS form with the rebuild command. The app only names the file; it never writes it.",
+    },
+    Setting {
+        name: "LDAP_APP_SLAPD_UNIT",
+        default: None,
+        help: "The systemd unit running slapd, for the Monitor page's service and log. Unset: the first of slapd.service and openldap.service that exists.",
+    },
+    Setting {
         name: "LDAP_APP_REPO_DIR",
         // The checkout the binary was built from - where `just deploy` runs.
         default: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/..")),

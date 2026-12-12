@@ -24,6 +24,9 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/schema-stats", get(schema_stats))
         .route("/api/root-dse", get(root_dse))
         .route("/api/service/run/{id}", post(run_service))
+        .route("/api/admin/config", get(admin_config))
+        .route("/api/admin/monitor", get(admin_monitor))
+        .route("/api/admin/slapd", get(admin_slapd))
         .with_state(cfg.clone());
 
     match &cfg.static_dir {
@@ -144,6 +147,23 @@ fn is_local_origin(origin: &str) -> bool {
         rest.split(':').next().unwrap_or("")
     };
     matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+/// cn=config read with the admin identity. Always 200: whether the admin
+/// connection is configured, worked, or failed is in the body's `admin`, so
+/// the page can tell "not set up" from "set up and refused".
+async fn admin_config(State(cfg): State<AppState>) -> Json<Value> {
+    Json(json!(crate::admin::config_tree(&cfg).await))
+}
+
+/// cn=Monitor read with the admin identity; same shape as admin_config.
+async fn admin_monitor(State(cfg): State<AppState>) -> Json<Value> {
+    Json(json!(crate::admin::monitor_tree(&cfg).await))
+}
+
+/// slapd's systemd unit and the end of its journal.
+async fn admin_slapd() -> Json<Value> {
+    Json(json!(crate::admin::slapd(200).await))
 }
 
 /// Every anonymous check on the directory server, for the header's status

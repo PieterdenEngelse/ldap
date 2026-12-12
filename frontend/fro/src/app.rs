@@ -4,7 +4,8 @@
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
 use crate::pages::{
-    Concept, Config, Home, Monitor, ObjectClasses, PageNotFound, Schema, Security, TextFormat,
+    Concept, Config, ConfigTopic, Home, Monitor, MonitorTopic, ObjectClasses, PageNotFound, Schema,
+    Security, TextFormat,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -27,8 +28,12 @@ pub enum Route {
         Security {},
         #[route("/config")]
         Config {},
+        #[route("/config/:topic")]
+        ConfigTopic { topic: String },
         #[route("/monitor")]
         Monitor {},
+        #[route("/monitor/:topic")]
+        MonitorTopic { topic: String },
     #[end_layout]
     // After the layout's end so an unknown path gets a 404, not a blank page.
     #[route("/:..segments")]

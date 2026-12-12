@@ -252,3 +252,81 @@ pub async fn run_service(id: &str) -> Result<Ran, String> {
         format!("{path} answered {status}: {body}")
     })
 }
+
+/// The admin connection, as the backend reports it (backend: admin.rs).
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct AdminInfo {
+    #[serde(default)]
+    pub configured: bool,
+    pub url: Option<String>,
+    pub method: Option<String>,
+    pub identity: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct AdminEntry {
+    pub dn: Option<String>,
+    #[serde(default)]
+    pub attrs: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl AdminEntry {
+    /// The values of one attribute, matched without regard to case.
+    pub fn values(&self, attr: &str) -> Vec<String> {
+        self.attrs
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(attr))
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    }
+    pub fn first(&self, attr: &str) -> Option<String> {
+        self.values(attr).into_iter().next()
+    }
+    pub fn dn(&self) -> String {
+        self.dn.clone().unwrap_or_default()
+    }
+}
+
+/// cn=config or cn=Monitor, read with the admin identity.
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct AdminTree {
+    #[serde(default)]
+    pub admin: AdminInfo,
+    #[serde(default)]
+    pub entries: Vec<AdminEntry>,
+    pub nixos_config: Option<String>,
+    #[serde(default)]
+    pub looks_nixos: bool,
+}
+
+impl AdminTree {
+    pub fn entry(&self, dn: &str) -> Option<&AdminEntry> {
+        self.entries
+            .iter()
+            .find(|e| e.dn().eq_ignore_ascii_case(dn))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Default)]
+pub struct Slapd {
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub properties: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub journal: Vec<String>,
+    pub journal_error: Option<String>,
+    pub error: Option<String>,
+}
+
+pub async fn admin_config() -> Result<AdminTree, String> {
+    get_json("/api/admin/config").await
+}
+
+pub async fn admin_monitor() -> Result<AdminTree, String> {
+    get_json("/api/admin/monitor").await
+}
+
+pub async fn admin_slapd() -> Result<Slapd, String> {
+    get_json("/api/admin/slapd").await
+}

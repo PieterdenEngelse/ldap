@@ -1,7 +1,9 @@
 //! The tile every topic page is built from: a card with a title, an info
 //! button that opens the topic's modal, and a one- or two-line summary.
+use crate::app::Route;
 use crate::components::InfoButton;
 use dioxus::prelude::*;
+use dioxus_router::Link;
 
 /// Code and configuration blocks inside the modals.
 pub(super) const PRE: &str =
@@ -16,6 +18,9 @@ pub(super) fn Tile(
     title: &'static str,
     summary: String,
     #[props(default)] wide: bool,
+    /// The topic's own page: the title links to it.
+    #[props(default)]
+    to: Option<Route>,
     /// Beside the info button, such as a diagram link.
     #[props(default)]
     extra: Option<Element>,
@@ -25,7 +30,10 @@ pub(super) fn Tile(
         div { class: "card max-w-md bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "{title}" }
+                    match to {
+                        Some(to) => rsx! { Link { class: "card-title link link-primary", to, "{title}" } },
+                        None => rsx! { h2 { class: "card-title", "{title}" } },
+                    }
                     InfoButton { title: title.to_string(), wide, {children} }
                     {extra}
                 }

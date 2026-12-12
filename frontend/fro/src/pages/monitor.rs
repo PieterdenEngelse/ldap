@@ -3,11 +3,12 @@
 //! cn=Monitor and database file, described as openldap.nix sets them up.
 use super::tile::{Tile, H4, PRE};
 use crate::api::{self, StatusLog};
+use crate::app::Route;
 use crate::components::INFO_PARA_CLASS;
 use dioxus::prelude::*;
 
 /// Every check the backend makes, by name: what it asks the server.
-const CHECKS: [(&str, &str); 13] = [
+pub(super) const CHECKS: [(&str, &str); 13] = [
     (
         "Connection",
         "opens a connection to the server's address and times it",
@@ -201,7 +202,7 @@ pub fn Monitor() -> Element {
             "How to see what the directory server is doing: the app's own checks and their history, live, and where the server itself reports."
         }
         div { class: "flex flex-wrap items-stretch gap-4",
-            Tile { title: "Status checks", summary: checks_summary, wide: true,
+            Tile { title: "Status checks", to: Route::MonitorTopic { topic: "checks".into() }, summary: checks_summary, wide: true,
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "Every 10 seconds the backend makes these checks, without logging in, and the header's status light sums them up. A problem turns it yellow, a failure red; a finding describes the server and never changes the colour. Right now:"
                 }
@@ -255,7 +256,7 @@ pub fn Monitor() -> Element {
                     "Not made means the server was not reached far enough for that check. The checks are anonymous on purpose: they see what any client sees, and need no password."
                 }
             }
-            Tile { title: "Status history", summary: history_summary,
+            Tile { title: "Status history", to: Route::MonitorTopic { topic: "history".into() }, summary: history_summary,
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "The backend writes a line each time the light changes colour, or stays the same colour for a different reason - one log per colour. The newest entry of each:"
                 }
@@ -278,7 +279,7 @@ pub fn Monitor() -> Element {
                     "The logs are in ~/.local/state/ldap/logs (LDAP_APP_LOG_DIR changes that). The status light's info button opens each in full."
                 }
             }
-            Tile { title: "The service",
+            Tile { title: "The service", to: Route::MonitorTopic { topic: "service".into() },
                 summary: "slapd runs as the systemd unit openldap.service, written by NixOS from openldap.nix.".to_string(),
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "slapd is the OpenLDAP server program. systemd starts it at boot, as the openldap user, and restarts it if it fails. Before each start NixOS rebuilds cn=config from openldap.nix and the openldap-cert unit makes sure the TLS certificate is valid."
@@ -288,7 +289,7 @@ pub fn Monitor() -> Element {
                     "This app is a separate service, ldap.service, run by your user; the Home page's systemd tile is about that one, not slapd."
                 }
             }
-            Tile { title: "Log",
+            Tile { title: "Log", to: Route::MonitorTopic { topic: "log".into() },
                 summary: "slapd logs every connection, operation and result (olcLogLevel stats) to the systemd journal.".to_string(),
                 wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-2",
@@ -322,7 +323,7 @@ pub fn Monitor() -> Element {
                     }
                 }
             }
-            Tile { title: "cn=Monitor", summary: monitor_summary, wide: true,
+            Tile { title: "cn=Monitor", to: Route::MonitorTopic { topic: "cn-monitor".into() }, summary: monitor_summary, wide: true,
                 div { class: "grid gap-x-8 lg:grid-cols-2",
                     div {
                         p { class: "text-sm leading-relaxed text-base-content/80",
@@ -351,7 +352,7 @@ pub fn Monitor() -> Element {
                     }
                 }
             }
-            Tile { title: "Database size",
+            Tile { title: "Database size", to: Route::MonitorTopic { topic: "database-size".into() },
                 summary: "The data is one LMDB file, data.mdb, which may grow to 10 MiB - the default ceiling, since openldap.nix sets none.".to_string(),
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "All entries under dc=example,dc=local are in /var/lib/openldap/data/data.mdb, with a small lock.mdb beside it. The directory belongs to the openldap user, so looking needs sudo:"

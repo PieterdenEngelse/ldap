@@ -1,10 +1,13 @@
 mod authentication_diagram;
 mod authorisation;
+mod change;
 mod concept;
 mod config;
+mod config_topic;
 mod diagram;
 mod home;
 mod monitor;
+mod monitor_topic;
 mod not_found;
 mod object_classes;
 mod schema;
@@ -15,8 +18,10 @@ mod tile;
 
 pub use concept::Concept;
 pub use config::Config;
+pub use config_topic::ConfigTopic;
 pub use home::Home;
 pub use monitor::Monitor;
+pub use monitor_topic::MonitorTopic;
 pub use not_found::PageNotFound;
 pub use object_classes::ObjectClasses;
 pub use schema::Schema;

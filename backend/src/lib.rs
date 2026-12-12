@@ -2,6 +2,7 @@
 //!
 //! Serves a JSON API under /api and the Dioxus bundle on every other path.
 
+pub mod admin;
 pub mod api;
 pub mod config;
 pub mod directory;
