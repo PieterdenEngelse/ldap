@@ -1,6 +1,7 @@
 //! A Security sub-page: tiles on one topic. The topic's full explanation
 //! stays in its tile's modal on the Security page.
 use super::auth_plugins::AuthPlugins;
+use super::auth_sasl::AuthSasl;
 use super::authentication_diagram::AuthenticationDiagram;
 use super::authorisation::AuthorisationDiagram;
 use crate::app::Route;
@@ -24,6 +25,13 @@ pub fn SecurityTopic(topic: String) -> Element {
             Link { class: "link link-primary text-sm", to: Route::Security {}, "Security" }
             span { class: "text-base-content/50", "/" }
             h1 { class: "text-2xl font-semibold", "{title}" }
+            // The topic's own modal, the same as its tile's on Security.
+            match slug {
+                "encryption" => rsx! { super::security::EncryptionTile { info_only: true } },
+                "authentication" => rsx! { super::security::AuthenticationTile { info_only: true } },
+                "authorisation" => rsx! { super::authorisation::AuthorisationTile { info_only: true } },
+                _ => rsx! {},
+            }
             match slug {
                 "authentication" => rsx! { AuthenticationDiagram {} },
                 "authorisation" => rsx! { AuthorisationDiagram {} },
@@ -32,7 +40,8 @@ pub fn SecurityTopic(topic: String) -> Element {
         }
         p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
         if slug == "authentication" {
-            div { class: "flex flex-wrap items-stretch gap-4", AuthPlugins {} }
+            div { class: "flex flex-wrap items-stretch gap-4", AuthSasl {}
+                AuthPlugins {} }
         }
     }
 }

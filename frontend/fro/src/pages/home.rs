@@ -1,7 +1,9 @@
 //! The front door. For now: whether the directory server answers.
 use crate::api;
+use crate::app::Route;
 use crate::components::{InfoButton, INFO_PARA_CLASS};
 use dioxus::prelude::*;
+use dioxus_router::Link;
 
 #[component]
 pub fn Home() -> Element {
@@ -67,7 +69,7 @@ pub fn Home() -> Element {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Directory healthcheck" }
+                    Link { class: "card-title link link-primary", to: Route::HomeTopic { topic: "healthcheck".into() }, "Directory healthcheck" }
                     InfoButton {
                         title: "Directory healthcheck",
                         body: "Whether the app can reach the directory server, checked each time this page opens.",
@@ -255,7 +257,7 @@ fn SystemdTile(health: Resource<Result<api::Health, String>>) -> Element {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "systemd" }
+                    Link { class: "card-title link link-primary", to: Route::HomeTopic { topic: "systemd".into() }, "systemd" }
                     InfoButton {
                         title: "systemd",
                         body: "The app runs as ldap.service, a systemd user service: it starts at login, restarts itself after a crash, and runs the installed copy in ~/.local/lib/ldap - not the build in the repo.\n\nSo a code change reaches localhost:3300 only through just deploy. Settings live in ~/.config/ldap/env, readable by you alone, and are read when the service starts.\n\nThe just commands need the dev shell: run them as nix develop --command just ... in ~/Projects/ldap.",

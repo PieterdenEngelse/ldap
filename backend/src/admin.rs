@@ -243,6 +243,33 @@ pub async fn config_tree(cfg: &Config) -> Tree {
     }
 }
 
+/// cn=schema with every definition in full, for the schema editor.
+pub async fn schema_tree(cfg: &Config) -> Tree {
+    let nixos_config = settings::var("LDAP_APP_NIXOS_CONFIG");
+    let Some((ldap, mut admin)) = connect(cfg).await else {
+        return Tree {
+            admin: not_configured(),
+            entries: vec![],
+            nixos_config,
+            looks_nixos: false,
+        };
+    };
+    let mut entries = vec![];
+    if let Ok(mut ldap) = ldap {
+        match subtree(&mut ldap, "cn=schema,cn=config", vec!["*"]).await {
+            Ok(es) => entries = es,
+            Err(e) => admin.error = Some(short(&e)),
+        }
+        let _ = ldap.unbind().await;
+    }
+    Tree {
+        admin,
+        entries,
+        nixos_config,
+        looks_nixos: false,
+    }
+}
+
 /// cn=Monitor with its operational attributes, where the counters are.
 pub async fn monitor_tree(cfg: &Config) -> Tree {
     let Some((ldap, mut admin)) = connect(cfg).await else {

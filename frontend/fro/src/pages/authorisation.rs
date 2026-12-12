@@ -32,7 +32,12 @@ const LEVELS: [(&str, &str); 8] = [
 ];
 
 #[component]
-pub fn AuthorisationTile() -> Element {
+pub fn AuthorisationTile(
+    /// Only the info button opening the modal, without the card: for the
+    /// topic's sub-page heading.
+    #[props(default)]
+    info_only: bool,
+) -> Element {
     let status = use_resource(api::status);
     let s = status.read().clone();
     let whoami = check_detail(&s, "Who am I");
@@ -151,6 +156,9 @@ pub fn AuthorisationTile() -> Element {
             }
         }
     };
+    if info_only {
+        return rsx! { InfoButton { title: "Authorisation", wide: true, {body} } };
+    }
     rsx! {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",

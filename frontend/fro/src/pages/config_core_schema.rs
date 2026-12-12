@@ -49,7 +49,7 @@ pub(super) fn CoreSchemaTile() -> Element {
     };
 
     rsx! {
-        Tile { title: "core.schema", summary: summary.to_string(), wide: true,
+        Tile { title: "core.schema", to: Route::ConfigTopic { topic: "core-schema".into() }, summary: summary.to_string(), wide: true,
             div { class: COLS,
                 h4 { class: H4, "The base everything stands on" }
                 p { class: "text-sm leading-relaxed text-base-content/80",

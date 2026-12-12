@@ -397,3 +397,7 @@ pub struct AppLog {
 pub async fn admin_app_log() -> Result<AppLog, String> {
     get_json("/api/admin/app-log").await
 }
+
+pub async fn admin_schema() -> Result<AdminTree, String> {
+    get_json("/api/admin/schema").await
+}

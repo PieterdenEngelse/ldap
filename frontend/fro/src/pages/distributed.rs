@@ -3,6 +3,7 @@
 //! several servers (replication). The last tile reads this server live.
 use super::tile::{Tile, H4, PRE};
 use crate::api;
+use crate::app::Route;
 use crate::components::{WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 
@@ -67,7 +68,7 @@ pub fn DistributedDirectories() -> Element {
         }
         div { class: "flex flex-wrap items-stretch gap-4",
             Tile {
-                title: "Partitioning",
+                title: "Partitioning", to: Route::DistributedTopic { topic: "partitioning".into() },
                 summary: "One tree split over several servers, each holding a subtree - a naming context - of its own.".to_string(),
                 wide: true,
                 div { class: COLS,
@@ -101,7 +102,7 @@ pub fn DistributedDirectories() -> Element {
                 WhereToFind { topic: "referral" }
             }
             Tile {
-                title: "Referrals and chaining",
+                title: "Referrals and chaining", to: Route::DistributedTopic { topic: "referrals-chaining".into() },
                 summary: "When a server does not hold a name: tell the client where to go, or go there itself.".to_string(),
                 wide: true,
                 div { class: COLS,
@@ -134,7 +135,7 @@ pub fn DistributedDirectories() -> Element {
                 WhereToFind { topic: "referral" }
             }
             Tile {
-                title: "Replication",
+                title: "Replication", to: Route::DistributedTopic { topic: "replication".into() },
                 summary: "The same tree copied to several servers, kept in step: for reads close to users, and for a server that can fail.".to_string(),
                 wide: true,
                 div { class: COLS,
@@ -172,7 +173,7 @@ pub fn DistributedDirectories() -> Element {
                 WhereToFind { topic: "replication" }
             }
             Tile {
-                title: "This server",
+                title: "This server", to: Route::DistributedTopic { topic: "this-server".into() },
                 summary: here.clone(),
                 div { class: "max-w-3xl",
                     p { class: "text-sm leading-relaxed text-base-content/80",

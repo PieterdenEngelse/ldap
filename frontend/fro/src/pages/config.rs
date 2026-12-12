@@ -153,6 +153,38 @@ pub fn Config() -> Element {
             .and_then(|c| c.detail.clone()),
         _ => None,
     };
+    let admin = use_resource(api::admin_config);
+    let log_summary = match &*admin.read() {
+        Some(Ok(t)) if !t.entries.is_empty() => {
+            let g = t.entry("cn=config");
+            let level = g.map(|e| e.values("olcLogLevel")).filter(|v| !v.is_empty());
+            let file = g.and_then(|e| e.first("olcLogFile"));
+            format!(
+                "Log level {}; written to {}.",
+                level.map_or("stats (default)".to_string(), |v| v.join(" ")),
+                file.map_or(
+                    "syslog - the journal on this machine".to_string(),
+                    |f| format!("{f} and syslog")
+                )
+            )
+        }
+        _ => "What slapd logs, and where it writes it.".to_string(),
+    };
+    let sasl = match &*status.read() {
+        Some(Ok(s)) => s
+            .checks
+            .iter()
+            .find(|c| c.name.as_deref() == Some("SASL mechanisms"))
+            .and_then(|c| c.detail.clone()),
+        _ => None,
+    };
+    let sasl_summary = match &sasl {
+        Some(d) if d != "none announced" => format!(
+            "How SASL logins are set up: {} mechanisms offered; which are allowed, and how their names become identities.",
+            d.split(", ").count()
+        ),
+        _ => "How SASL logins are set up: which mechanisms are allowed, and how their names become identities.".to_string(),
+    };
     let cn_config = match context {
         Some(d) => format!("The configuration is {d}: a tree of entries, changed with LDAP while the server runs."),
         None => "The configuration is kept in the directory itself, under cn=config: a tree of entries, changed with LDAP while the server runs.".to_string(),
@@ -406,8 +438,34 @@ pub fn Config() -> Element {
                     "Once loaded, a schema lives in cn=config like everything else. The Concept pages explain the files and their contents; the Schema page counts what is loaded, read live from the server."
                 }
             }
+            Tile { title: "SASL", to: Route::ConfigTopic { topic: "sasl".into() }, summary: sasl_summary,
+                p { class: "text-sm leading-relaxed text-base-content/80",
+                    "SASL logins are configured in two places. On cn=config: olcSaslSecProps decides which mechanisms are allowed, olcAuthzRegexp maps the names logins produce onto entries, olcAuthzPolicy whether one identity may act as another, olcSaslHost and olcSaslRealm what Kerberos and realm-based mechanisms need, olcSaslAuxprops where password mechanisms find their secrets."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The rest belongs to the Cyrus SASL library slapd uses for every mechanism but EXTERNAL: its own slapd.conf (in /etc/sasl2 on most systems) and its password store, sasldb. EXTERNAL needs no setup at all - on the local socket the kernel names the caller."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The title leads to the settings, each editable with its explanation; a change is prepared for you to apply. The Security page's Authentication page explains how a SASL login works."
+                }
+            }
+            Tile { title: "Log", to: Route::ConfigTopic { topic: "log".into() }, summary: log_summary,
+                p { class: "text-sm leading-relaxed text-base-content/80",
+                    "Five settings on cn=config decide slapd's log. olcLogLevel says what is written: stats, the default, gives one line per connection, operation and result. The other four are for a log file of slapd's own: olcLogFile names it (since 2.5 for every message, not only debug output), olcLogFileOnly stops the copy to syslog, olcLogFileRotate rotates it, olcLogFileFormat sets how lines start."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Without a log file slapd logs to syslog, which on a systemd machine is the journal of slapd's unit - here openldap.service. The journal keeps and rotates it; journalctl reads it."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "The title leads to the five settings, each editable with an explanation; a change is prepared for you to apply. The Log page shows the logs themselves."
+                }
+            }
+            super::config_dbsection::DatabaseSectionTile {}
             super::config_slapdconf::SlapdConfTile {}
             super::config_core_schema::CoreSchemaTile {}
+            super::config_security::ConfigSecurityTile {}
+            super::config_acl::ConfigAclTile {}
+            super::config_slapd::SlapdTile {}
         }
     }
 }

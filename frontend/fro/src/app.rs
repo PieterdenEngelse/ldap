@@ -4,9 +4,10 @@
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
 use crate::pages::{
-    AppLog, Concept, Config, ConfigTopic, DistributedDirectories, Home, Log, Monitor, MonitorTopic,
-    ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, Schema, Security, SecurityTopic,
-    TextFormat,
+    AppLog, AuthenticationSub, Concept, ConceptPerformance, Config, ConfigTopic,
+    DistributedDirectories, DistributedTopic, Home, HomeTopic, Log, Monitor, MonitorTopic,
+    ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, Schema, Security,
+    SecurityTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -17,26 +18,38 @@ pub enum Route {
     #[layout(Layout)]
         #[route("/")]
         Home {},
+        #[route("/home/:topic")]
+        HomeTopic { topic: String },
         #[route("/concept")]
         Concept {},
         #[route("/concept/text-format")]
         TextFormat {},
+        #[route("/concept/text-format/:topic")]
+        TextFormatTopic { topic: String },
         #[route("/concept/object-classes")]
         ObjectClasses {},
         #[route("/concept/distributed-directories")]
         DistributedDirectories {},
+        #[route("/concept/distributed-directories/:topic")]
+        DistributedTopic { topic: String },
+        #[route("/concept/performance")]
+        ConceptPerformance {},
         #[route("/schema")]
         Schema {},
         #[route("/security")]
         Security {},
         #[route("/security/:topic")]
         SecurityTopic { topic: String },
+        #[route("/security/authentication/:sub")]
+        AuthenticationSub { sub: String },
         #[route("/openldap")]
         OpenLdap {},
         #[route("/openldap/:topic")]
         OpenLdapTopic { topic: String },
         #[route("/plugins")]
         Plugins {},
+        #[route("/plugins/:topic")]
+        PluginsTopic { topic: String },
         #[route("/config")]
         Config {},
         #[route("/config/:topic")]

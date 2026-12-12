@@ -74,6 +74,10 @@ const HASHES: &[&str] = &[
     "{CRYPT}",
 ];
 const DANGLING: &[&str] = &["ignore", "drop", "error"];
+const LOG_FORMATS: &[&str] = &["debug", "syslog-utc", "syslog-localtime"];
+const AUTHZ_POLICY: &[&str] = &["none", "from", "to", "any", "all"];
+const TLS_VERIFY: &[&str] = &["never", "allow", "try", "demand"];
+const TLS_CRL: &[&str] = &["none", "peer", "all"];
 
 const SETTINGS: &[SettingDef] = &[
     // --- cn=config: the server as a whole
@@ -163,6 +167,101 @@ const SETTINGS: &[SettingDef] = &[
     SettingDef { topic: "modules", attr: "olcRefintNothing", place: Place::Overlay("refint"), kind: Kind::Text, default: "none",
         what: "refint: the value put in when the last one is removed",
         how: "groupOfNames must have at least one member, so removing a group's last member would fail. With a placeholder dn here - cn=nobody,... - refint writes that instead." },
+    // --- log
+    SettingDef { topic: "log", attr: "olcLogLevel", place: Place::Global, kind: Kind::Choices(LOG_LEVELS), default: "stats",
+        what: "what slapd writes to its log",
+        how: "Tick the kinds of message slapd should log. stats - one line per connection, operation and result - is the everyday choice. Add acl while debugging access rules, stats2 to see every entry a search returns; both are loud, so take them out again. none logs only what must always be logged. A change takes effect at once." },
+    SettingDef { topic: "log", attr: "olcLogFile", place: Place::Global, kind: Kind::Text, default: "none - syslog only",
+        what: "a file slapd writes its log to, besides syslog",
+        how: "A full path, writable by the user slapd runs as - /var/log/slapd/slapd.log, say. Without it, slapd logs only to syslog (on systemd machines the journal). A file is handy where no syslog collects slapd's messages, or to keep the directory's log apart; slapd rotates it itself with olcLogFileRotate." },
+    SettingDef { topic: "log", attr: "olcLogFileOnly", place: Place::Global, kind: Kind::Choice(BOOL), default: "FALSE",
+        what: "log to the file only, not to syslog as well",
+        how: "TRUE stops slapd sending its log to syslog once olcLogFile is set, so messages are not kept twice. Leave FALSE while the journal is where you read the log." },
+    SettingDef { topic: "log", attr: "olcLogFileRotate", place: Place::Global, kind: Kind::Text, default: "none - the file only grows",
+        what: "when slapd starts a new log file, and how many it keeps",
+        how: "Three numbers: how many old files to keep, the size in megabytes at which to rotate, and the age in hours at which to rotate - 7 100 24 keeps seven files and starts a new one at 100 MB or every day. 0 switches that limit off. Only used with olcLogFile; syslog and the journal rotate their own." },
+    SettingDef { topic: "log", attr: "olcLogFileFormat", place: Place::Global, kind: Kind::Choice(LOG_FORMATS), default: "debug",
+        what: "how each line in the log file starts",
+        how: "debug writes slapd's own prefix - a hexadecimal timestamp and thread id; syslog-utc and syslog-localtime write the timestamp syslog would, in UTC or local time, so the file reads like the system log and tools that parse it understand it." },
+    // --- SASL
+    SettingDef { topic: "sasl", attr: "olcSaslSecProps", place: Place::Global, kind: Kind::Text, default: "noanonymous,noplain",
+        what: "which SASL mechanisms are allowed, and how strong a session must be",
+        how: "Comma-separated properties: noplain refuses mechanisms that send the password in clear (PLAIN, LOGIN), noanonymous the ANONYMOUS mechanism, noactive and nodictionary mechanisms open to those attacks, minssf=128 asks for at least 128-bit protection - from TLS or the mechanism's own layer. The default keeps clear-text passwords out of SASL; to allow PLAIN over TLS, drop noplain and set minssf instead." },
+    SettingDef { topic: "sasl", attr: "olcAuthzRegexp", place: Place::Global, kind: Kind::Lines, default: "none",
+        what: "maps the name a SASL login produces onto an entry in the tree",
+        how: "One rule per line: a regular expression for the SASL name, then what it becomes - {0}uid=([^,]*),cn=scram,cn=auth uid=$1,ou=people,dc=example,dc=local. Rules are tried in order, first match wins; the result may also be an LDAP URL, a search whose one result is the entry. Unmapped, the SASL name itself is the identity - which is how root's peercred name works as olcRootDN on a socket-administered server." },
+    SettingDef { topic: "sasl", attr: "olcAuthzPolicy", place: Place::Global, kind: Kind::Choice(AUTHZ_POLICY), default: "none",
+        what: "whether one identity may act as another",
+        how: "Proxied authorisation lets a service log in as itself and then act as a user, so the user's access rules apply. none allows it to nobody; to checks authzTo on the service's entry, from checks authzFrom on the user's, any accepts either, all needs both. Leave none unless a service needs it." },
+    SettingDef { topic: "sasl", attr: "olcSaslHost", place: Place::Global, kind: Kind::Text, default: "this machine's host name",
+        what: "the host name mechanisms such as GSSAPI use",
+        how: "The fully qualified name clients reach slapd by. GSSAPI looks up the service principal ldap/<this name> in the keytab, so it must match. Set it only when the machine's own name is not the one clients use." },
+    SettingDef { topic: "sasl", attr: "olcSaslRealm", place: Place::Global, kind: Kind::Text, default: "none",
+        what: "the realm added to SASL user names",
+        how: "For mechanisms that use realms - DIGEST-MD5, SCRAM through sasldb - the realm a name without one is taken to be in. It appears in the SASL name (uid=jdoe,cn=EXAMPLE.LOCAL,cn=scram,cn=auth), so olcAuthzRegexp rules must expect it." },
+    SettingDef { topic: "sasl", attr: "olcSaslAuxprops", place: Place::Global, kind: Kind::Text, default: "the SASL library's own (sasldb)",
+        what: "where password mechanisms look up their secrets",
+        how: "The Cyrus SASL auxprop plugin used to find a user's secret: sasldb (the library's own file, filled with saslpasswd2), or slapd, which reads userPassword from the directory - only usable for mechanisms that can work with what is stored there, which Argon2 hashes are not." },
+    // --- security: the page's own copies of every setting guarding the
+    // server - the same settings also stay on their own topic pages - then
+    // the TLS files and client certificates, which are only here.
+    SettingDef { topic: "security", attr: "olcSecurity", place: Place::Global, kind: Kind::Text, default: "none",
+        what: "minimum encryption strength (ssf) for binds, updates or everything",
+        how: "Space-separated conditions, each a kind and a strength in bits: simple_bind=128 refuses a password bind on a connection weaker than 128-bit TLS, update_ssf=128 the same for changes, ssf=128 for every operation. The local socket counts as olcLocalSSF. simple_bind=128 is the one to set before a server listens on a network: no password then ever crosses in plain text." },
+    SettingDef { topic: "security", attr: "olcRequires", place: Place::Global, kind: Kind::Choices(REQUIRES), default: "none",
+        what: "conditions every operation must meet",
+        how: "authc requires a logged-in identity for every operation - no more anonymous reading; bind requires a bind first; LDAPv3 refuses version 2; SASL a SASL bind; strong a strong login. Mind that a requirement also stops monitoring that reads anonymously, such as this app's status light without an admin identity." },
+    SettingDef { topic: "security", attr: "olcDisallows", place: Place::Global, kind: Kind::Choices(DISALLOWS), default: "none",
+        what: "features to switch off",
+        how: "bind_anon refuses anonymous binds, so every client must log in (pair it with olcRequires authc to stop anonymous operations entirely). bind_simple refuses password binds altogether - only SASL then. tls_2_anon drops a logged-in identity back to anonymous on StartTLS; tls_authc refuses StartTLS after a bind. The two *_non_critical items refuse those controls unless marked critical." },
+    SettingDef { topic: "security", attr: "olcAllows", place: Place::Global, kind: Kind::Choices(ALLOWS), default: "none",
+        what: "features off by default to switch on",
+        how: "Each loosens something on purpose: bind_v2 accepts LDAPv2 clients, bind_anon_cred a bind with credentials but no dn, bind_anon_dn a dn without a password (an unauthenticated bind), update_anon changes by anonymous clients, proxy_authz_anon proxied authorisation for anonymous. Leave them off unless an old client needs one." },
+    SettingDef { topic: "security", attr: "olcLocalSSF", place: Place::Global, kind: Kind::Number, default: "71",
+        what: "how strong slapd counts the local socket, in bits",
+        how: "The local socket never crosses a network, so slapd treats it as encrypted; this is the strength it assumes. Keep it at or above any olcSecurity requirement, or local tools on the socket get refused." },
+    SettingDef { topic: "security", attr: "olcTLSProtocolMin", place: Place::Global, kind: Kind::Choice(TLS_MIN), default: "none (whatever the TLS library allows)",
+        what: "the oldest TLS version slapd accepts: 3.3 is TLS 1.2, 3.4 TLS 1.3",
+        how: "The version as SSL numbers it: 3.1 TLS 1.0, 3.2 TLS 1.1, 3.3 TLS 1.2, 3.4 TLS 1.3. TLS 1.0 and 1.1 are broken and switched off by current browsers; 3.3 keeps every client from the last ten years working. 3.4 only once every client speaks TLS 1.3." },
+    SettingDef { topic: "security", attr: "olcTLSCipherSuite", place: Place::Global, kind: Kind::Text, default: "the TLS library's own list",
+        what: "which ciphers TLS may use",
+        how: "A cipher string in the TLS library's syntax - OpenSSL's, for an OpenLDAP built with it, such as HIGH:!aNULL:!MD5. Usually best left unset, so the library's maintained defaults apply; set it only to meet a policy that names ciphers." },
+    SettingDef { topic: "security", attr: "olcPasswordHash", place: Place::Frontend, kind: Kind::Choice(HASHES), default: "{SSHA}",
+        what: "how a password set through LDAP (ldappasswd) is stored",
+        how: "The hash scheme slapd uses when a password is changed with the Password Modify operation. {SSHA} - salted SHA-1 - is the default and fast to guess on modern hardware; {ARGON2} is slow and memory-hard on purpose, and needs the argon2 module loaded; {PBKDF2-SHA512} needs pw-pbkdf2. Existing hashes stay as they are until each password is changed." },
+    SettingDef { topic: "security", attr: "olcRootDN", place: Place::DataDb, kind: Kind::Text, default: "none",
+        what: "the identity that passes every access rule of this database",
+        how: "A dn - or, as on a server administered over the socket, root's peercred name gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth. Overlays such as refint make their fixes as this identity. With olcRootPW it can log in with a password; without, only a SASL identity equal to it reaches it." },
+    SettingDef { topic: "security", attr: "olcSaslSecProps", place: Place::Global, kind: Kind::Text, default: "noanonymous,noplain",
+        what: "which SASL mechanisms are allowed, and how strong a session must be",
+        how: "Comma-separated properties: noplain refuses mechanisms that send the password in clear (PLAIN, LOGIN), noanonymous the ANONYMOUS mechanism, noactive and nodictionary mechanisms open to those attacks, minssf=128 asks for at least 128-bit protection - from TLS or the mechanism's own layer. The default keeps clear-text passwords out of SASL; to allow PLAIN over TLS, drop noplain and set minssf instead." },
+    SettingDef { topic: "security", attr: "olcAuthzPolicy", place: Place::Global, kind: Kind::Choice(AUTHZ_POLICY), default: "none",
+        what: "whether one identity may act as another",
+        how: "Proxied authorisation lets a service log in as itself and then act as a user, so the user's access rules apply. none allows it to nobody; to checks authzTo on the service's entry, from checks authzFrom on the user's, any accepts either, all needs both. Leave none unless a service needs it." },
+    SettingDef { topic: "security", attr: "olcIdleTimeout", place: Place::Global, kind: Kind::Number, default: "0",
+        what: "seconds before an idle client connection is closed; 0 never",
+        how: "A number of seconds. Clients that open a connection and forget it - a crashed program, a pool that keeps connections forever - hold a file descriptor and a little memory each. A timeout of a few minutes (300) frees them; clients that keep a connection on purpose reconnect. 0, the default, never closes one." },
+    SettingDef { topic: "security", attr: "olcSizeLimit", place: Place::DataDb, kind: Kind::Text, default: "500",
+        what: "most entries one search may return",
+        how: "A number, unlimited, or separate soft and hard limits (size.soft=500 size.hard=5000). It stops a careless (objectClass=*) from pulling the whole tree; a client that needs more pages through the results with the paged-results control. olcLimits can give one identity - a sync job - more than everyone else." },
+    SettingDef { topic: "security", attr: "olcTimeLimit", place: Place::DataDb, kind: Kind::Text, default: "3600",
+        what: "most seconds one search may run",
+        how: "A number of seconds, or unlimited. A guard against searches that would run long on an unindexed filter; with sensible indexes it is never reached." },
+    SettingDef { topic: "security", attr: "olcTLSCertificateFile", place: Place::Global, kind: Kind::Text, default: "none - no TLS",
+        what: "the server's certificate, a PEM file",
+        how: "The path of slapd's certificate in PEM form. With it and its key set, slapd offers StartTLS on 389 and, if it listens on ldaps:///, TLS on 636. It should be signed by a CA the clients trust and name the host they connect to (subjectAltName). The file must be readable by slapd's user." },
+    SettingDef { topic: "security", attr: "olcTLSCertificateKeyFile", place: Place::Global, kind: Kind::Text, default: "none",
+        what: "the private key of that certificate",
+        how: "The path of the key, PEM, unencrypted - slapd cannot ask for a pass phrase. Readable by slapd's user and nobody else (mode 0640, group of slapd), since whoever has it can pose as the server." },
+    SettingDef { topic: "security", attr: "olcTLSCACertificateFile", place: Place::Global, kind: Kind::Text, default: "none",
+        what: "the CA certificates slapd trusts, a PEM file",
+        how: "One or more CA certificates. slapd uses them to check client certificates (see olcTLSVerifyClient) and to send the chain to clients. On this machine it is the local CA, /var/lib/local-ca/ca.pem." },
+    SettingDef { topic: "security", attr: "olcTLSVerifyClient", place: Place::Global, kind: Kind::Choice(TLS_VERIFY), default: "never",
+        what: "whether clients must show a certificate",
+        how: "never asks for none. allow asks, and goes on if the client has none or a bad one; try asks and refuses a bad one but accepts none; demand refuses a client without a valid certificate. try or demand is what SASL EXTERNAL over TLS needs, so machines can log in with their certificate instead of a password." },
+    SettingDef { topic: "security", attr: "olcTLSCRLCheck", place: Place::Global, kind: Kind::Choice(TLS_CRL), default: "none",
+        what: "whether revoked client certificates are refused",
+        how: "none checks nothing; peer checks the client's own certificate against the CA's revocation list, all every certificate in its chain. Needs the CRL in olcTLSCRLFile (or in the CA directory), kept current - an expired list makes every check fail." },
     // --- indexes
     SettingDef { topic: "indexes", attr: "olcDbIndex", place: Place::DataDb, kind: Kind::Lines, default: "none",
         what: "which attributes are indexed, and for which filters",
@@ -243,7 +342,7 @@ const ADDABLE_OVERLAYS: [(&str, &str, &str); 8] = [
 ];
 
 /// Topic slug: title, intro.
-pub(super) const TOPICS: [(&str, &str, &str); 7] = [
+pub(super) const TOPICS: [(&str, &str, &str); 14] = [
     ("cn-config", "cn=config", "Settings on cn=config itself: the server as a whole - logging, connections, TLS, and the security conditions every client must meet."),
     ("nixos", "NixOS", "Whether this server's cn=config is declared in a NixOS file, and how a prepared change reaches it."),
     ("databases", "Databases", "Settings of each database holding data, and the frontend's defaults for all of them."),
@@ -251,6 +350,13 @@ pub(super) const TOPICS: [(&str, &str, &str); 7] = [
     ("indexes", "Indexes", "Which attributes each database indexes."),
     ("listeners", "Listeners", "Where slapd accepts connections."),
     ("schema", "Schema", "The schema loaded into cn=schema, and loading another file."),
+    ("database-section", "Database Section", "This server's database sections, one tile each, every setting read live from cn=config."),
+    ("log", "Log", "What slapd logs and where to: the log level, and a log file of its own with its rotation and format."),
+    ("security", "Security", "The security settings of cn=config: encryption, binds and the conditions every client must meet."),
+    ("acl", "ACL", "The access rules: who may do what with which entries."),
+    ("sasl", "SASL", "How SASL logins are configured: which mechanisms are allowed, how their names become identities, and who may act as whom."),
+    ("slapd-conf", "slapd.conf", "The old configuration file, replaced by cn=config."),
+    ("core-schema", "core.schema", "The core schema file and what it defines."),
 ];
 
 /// The entries a setting applies to: (dn, read from the server). Without a
@@ -312,9 +418,43 @@ fn targets(place: Place, tree: &AdminTree) -> Vec<(String, bool)> {
     vec![(usual, false)]
 }
 
+/// What cn=Monitor says slapd is running with for a setting on `dn`, for
+/// the few settings it reports: olcThreads, olcLogLevel, and an mdb
+/// database's olcDbMaxSize and olcDbMaxReaders (matched by suffix).
+fn in_force(attr: &str, dn: &str, config: &AdminTree, monitor: &AdminTree) -> Option<String> {
+    let first = |dn: &str, a: &str| monitor.entry(dn).and_then(|e| e.first(a));
+    match attr {
+        "olcThreads" => first("cn=Max,cn=Threads,cn=Monitor", "monitoredInfo"),
+        "olcLogLevel" => monitor
+            .entry("cn=Log,cn=Monitor")
+            .map(|e| e.values("monitorLogLevel").join(" "))
+            .filter(|v| !v.is_empty()),
+        "olcDbMaxSize" | "olcDbMaxReaders" => {
+            let suffix = config.entry(dn)?.first("olcSuffix")?;
+            let db = monitor.entries.iter().find(|e| {
+                e.first("olmMDBPagesMax").is_some()
+                    && e.values("namingContexts")
+                        .iter()
+                        .any(|n| n.eq_ignore_ascii_case(&suffix))
+            })?;
+            if attr == "olcDbMaxReaders" {
+                db.first("olmMDBReadersMax")
+            } else {
+                // Pages times LMDB's page size, the OS page: 4 KiB.
+                let pages: u64 = db.first("olmMDBPagesMax")?.parse().ok()?;
+                Some((pages * 4096).to_string())
+            }
+        }
+        _ => None,
+    }
+}
+
 #[component]
 pub fn ConfigTopic(topic: String) -> Element {
     let tree = use_resource(api::admin_config);
+    // cn=Monitor reports some values slapd is running with, defaults
+    // included - the only way to read a default from the server.
+    let monitor = use_resource(api::admin_monitor);
     let Some((slug, title, intro)) = TOPICS.iter().find(|t| t.0 == topic).copied() else {
         return rsx! { p { "No such config topic: {topic}" } };
     };
@@ -322,6 +462,10 @@ pub fn ConfigTopic(topic: String) -> Element {
         None => return rsx! { p { class: "opacity-70", "Reading cn=config…" } },
         Some(Err(e)) => return rsx! { p { class: "text-error", "Backend unreachable: {e}" } },
         Some(Ok(t)) => t.clone(),
+    };
+    let m = match &*monitor.read() {
+        Some(Ok(m)) => m.clone(),
+        _ => AdminTree::default(),
     };
 
     rsx! {
@@ -336,7 +480,11 @@ pub fn ConfigTopic(topic: String) -> Element {
             match slug {
                 "nixos" => rsx! { NixosTiles { tree: t.clone() } },
                 "listeners" => rsx! { ListenerTiles { nixos: t.nixos_config.clone() } },
-                "schema" => rsx! { SchemaTiles { tree: t.clone() } },
+                "schema" => rsx! {
+                    SchemaTiles { tree: t.clone() }
+                    super::config_schema::SchemaEditor { nixos: t.nixos_config.clone(), looks_nixos: t.looks_nixos }
+                },
+                "database-section" => rsx! { super::config_dbsection::DatabaseSections { tree: t.clone() } },
                 _ => rsx! {},
             }
             for (i , def) in SETTINGS.iter().enumerate().filter(|(_, d)| d.topic == slug) {
@@ -346,6 +494,7 @@ pub fn ConfigTopic(topic: String) -> Element {
                         index: i,
                         dn: dn.clone(),
                         current: if read { Some(t.entry(&dn).map(|e| e.values(def.attr)).unwrap_or_default()) } else { None },
+                        in_force: in_force(def.attr, &dn, &t, &m),
                         nixos: t.nixos_config.clone(),
                         looks_nixos: t.looks_nixos,
                     }
@@ -404,6 +553,9 @@ fn SettingTile(
     dn: String,
     /// None: not read. Some(empty): read, and not set.
     current: Option<Vec<String>>,
+    /// The value slapd runs with, from cn=Monitor, where it reports one.
+    #[props(default)]
+    in_force: Option<String>,
     nixos: Option<String>,
     looks_nixos: bool,
 ) -> Element {
@@ -422,10 +574,14 @@ fn SettingTile(
         None => !edited.is_empty(),
     };
     let multi = matches!(def.kind, Kind::Lines | Kind::Choices(_));
-    let shown = match &current {
-        None => "not read".to_string(),
-        Some(c) if c.is_empty() => format!("not set - default {}", def.default),
-        Some(c) => c.join(if multi { " · " } else { "" }),
+    let shown = match (&current, &in_force) {
+        (Some(c), Some(v)) if c.is_empty() => {
+            format!("{v} - in force, read from cn=Monitor; not in cn=config, so OpenLDAP's default")
+        }
+        (None, Some(v)) => format!("{v} - in force, read from cn=Monitor"),
+        (None, None) => "not read".to_string(),
+        (Some(c), _) if c.is_empty() => format!("not set - default {}", def.default),
+        (Some(c), _) => c.join(if multi { " · " } else { "" }),
     };
     let input_class = "input input-sm input-bordered mt-2 w-full font-mono text-xs";
 

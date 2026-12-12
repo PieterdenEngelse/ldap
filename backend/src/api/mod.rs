@@ -26,6 +26,7 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/service/run/{id}", post(run_service))
         .route("/api/admin/config", get(admin_config))
         .route("/api/admin/monitor", get(admin_monitor))
+        .route("/api/admin/schema", get(admin_schema))
         .route("/api/admin/schema-sources", get(admin_schema_sources))
         .route("/api/admin/slapd", get(admin_slapd))
         .route("/api/admin/parts", get(admin_parts))
@@ -163,6 +164,11 @@ async fn admin_config(State(cfg): State<AppState>) -> Json<Value> {
 /// admin_config.
 async fn admin_schema_sources(State(cfg): State<AppState>) -> Json<Value> {
     Json(json!(crate::admin::schema_sources(&cfg).await))
+}
+
+/// cn=schema in full, every definition, for the schema editor.
+async fn admin_schema(State(cfg): State<AppState>) -> Json<Value> {
+    Json(json!(crate::admin::schema_tree(&cfg).await))
 }
 
 /// cn=Monitor read with the admin identity; same shape as admin_config.

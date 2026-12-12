@@ -1,7 +1,9 @@
 //! Concept: representing directory data in text format.
 use crate::api::{self, SchemaStats};
+use crate::app::Route;
 use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
+use dioxus_router::Link;
 
 const PRE_CLASS: &str =
     "mt-2 overflow-x-auto rounded bg-base-200 p-2 font-mono text-xs leading-snug";
@@ -66,7 +68,7 @@ pub fn TextFormat() -> Element {
             div { class: "card max-w-xl bg-base-100 shadow",
                 div { class: "card-body",
                     div { class: "flex items-center gap-2",
-                        h2 { class: "card-title", "LDAP Data Interchange Format (LDIF)" }
+                        Link { class: "card-title link link-primary", to: Route::TextFormatTopic { topic: "ldif".into() }, "LDAP Data Interchange Format (LDIF)" }
                         InfoButton {
                             title: "LDAP Data Interchange Format (LDIF)",
                             wide: true,
@@ -346,7 +348,7 @@ fn AttributesTile() -> Element {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Attributes" }
+                    Link { class: "card-title link link-primary", to: Route::TextFormatTopic { topic: "attributes".into() }, "Attributes" }
                     InfoButton { title: "Attributes", wide: true,
                         if let Some(e) = err {
                             p { class: "mb-2 text-sm text-error", "The counts below could not be read from the server: {e}" }
@@ -983,7 +985,7 @@ fn OidTile() -> Element {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "OID" }
+                    Link { class: "card-title link link-primary", to: Route::TextFormatTopic { topic: "oid".into() }, "OID" }
                     InfoButton { title: "Object identifier (OID)", wide: true,
                         // Newspaper columns: content flows down one column and on into the next,
                         // so short sections leave no empty space under them. Tables, examples
@@ -1188,7 +1190,7 @@ fn RdnTile() -> Element {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
                 div { class: "flex items-center gap-2",
-                    h2 { class: "card-title", "Relative distinguished name (RDN)" }
+                    Link { class: "card-title link link-primary", to: Route::TextFormatTopic { topic: "rdn".into() }, "Relative distinguished name (RDN)" }
                     InfoButton { title: "Relative distinguished name (RDN)", wide: true,
                         // Three columns, so the modal fits the window unscrolled.
                         div { class: "grid gap-x-8 lg:grid-cols-4",

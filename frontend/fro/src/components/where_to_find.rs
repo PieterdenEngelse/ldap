@@ -671,6 +671,65 @@ pub fn places(key: &str) -> &'static [Place] {
             ];
             &P
         }
+        "config-security" => {
+            const P: [Place; 3] = [
+                p(
+                    "Where they are set",
+                    "services.openldap.settings in configuration.nix - here /etc/nixos/openldap.nix",
+                    "/etc/ldap/slapd.d/cn=config.ldif and the database entries, changed with ldapmodify",
+                    "/etc/openldap/slapd.d/cn=config.ldif and the database entries, changed with ldapmodify",
+                    "Group Policy: Domain controller: LDAP server signing requirements, and LDAP server channel binding token requirements",
+                ),
+                p(
+                    "Read them live",
+                    "sudo ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base",
+                    "the same",
+                    "the same",
+                    "ntdsutil: ldap policies, show values (limits); dsHeuristics for anonymous access",
+                ),
+                p(
+                    "slapd.conf, if used",
+                    "-",
+                    "the same names without olc: security, require, disallow, TLSProtocolMin ...",
+                    "the same",
+                    "-",
+                ),
+            ];
+            &P
+        }
+        "slapd-start" => {
+            const P: [Place; 4] = [
+                p(
+                    "Startup settings",
+                    "services.openldap: urlList, user, group, configDir, package - in configuration.nix",
+                    "/etc/default/slapd: SLAPD_CONF, SLAPD_USER, SLAPD_GROUP, SLAPD_SERVICES, SLAPD_OPTIONS",
+                    "/etc/sysconfig/slapd: SLAPD_URLS, SLAPD_OPTIONS",
+                    "the Active Directory Domain Services service (NTDS), in Services",
+                ),
+                p(
+                    "The service",
+                    "systemctl status openldap; systemctl cat openldap for the command line",
+                    "systemctl status slapd",
+                    "systemctl status slapd",
+                    "Get-Service NTDS",
+                ),
+                p(
+                    "Restart it",
+                    "sudo systemctl restart openldap (after nixos-rebuild switch for a changed option)",
+                    "sudo systemctl restart slapd",
+                    "sudo systemctl restart slapd",
+                    "Restart-Service NTDS (the domain controller keeps running)",
+                ),
+                p(
+                    "The program",
+                    "the openldap package's libexec/slapd",
+                    "/usr/sbin/slapd",
+                    "/usr/sbin/slapd",
+                    "inside lsass.exe",
+                ),
+            ];
+            &P
+        }
         _ => &[],
     }
 }

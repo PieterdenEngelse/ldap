@@ -3,6 +3,7 @@
 //! written out as one. The example follows /etc/nixos/openldap.nix as of
 //! 2026-12-12; change them together.
 use super::tile::{Tile, H4, PRE};
+use crate::app::Route;
 use crate::components::{WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 
@@ -87,6 +88,7 @@ pub(super) fn SlapdConfTile() -> Element {
     rsx! {
         Tile {
             title: "slapd.conf",
+            to: Route::ConfigTopic { topic: "slapd-conf".into() },
             summary: "The old way to configure slapd: one text file, read at start. Replaced by cn=config, still understood by 2.6 - and how this server would look in it.".to_string(),
             wide: true,
             div { class: COLS,

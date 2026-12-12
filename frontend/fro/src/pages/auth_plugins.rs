@@ -6,6 +6,7 @@
 //! SASL mechanisms from the root DSE.
 use super::tile::{Tile, H4};
 use crate::api;
+use crate::app::Route;
 use crate::components::INFO_PARA_CLASS;
 use dioxus::prelude::*;
 
@@ -182,7 +183,7 @@ pub fn AuthPlugins() -> Element {
     };
 
     rsx! {
-        Tile { title: "Plugins", summary, wide: true,
+        Tile { title: "Plugins", to: Route::AuthenticationSub { sub: "plugins".into() }, summary, wide: true,
             p { class: "text-sm leading-relaxed text-base-content/80",
                 "OpenLDAP's login can be extended without changing slapd itself: password hash schemes come as loadable modules, overlays add policy and second factors, and SASL mechanisms come as plugins of the Cyrus SASL library. The lists below are what OpenLDAP 2.6 offers; each is marked from this server where it can be read."
             }

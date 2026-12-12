@@ -7,6 +7,7 @@
 //! pages and source tree; change them with a new OpenLDAP release.
 use super::tile::{Tile, H4};
 use crate::api::{self, AdminTree};
+use crate::app::Route;
 use crate::components::{WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 use std::collections::HashSet;
@@ -433,7 +434,7 @@ pub fn Plugins() -> Element {
             "The pieces OpenLDAP can add to slapd: built in when it is compiled, or loaded as modules at start."
         }
         div { class: "flex flex-wrap items-stretch gap-4",
-            Tile { title: "All plugins", summary, wide: true,
+            Tile { title: "All plugins", to: Route::PluginsTopic { topic: "all".into() }, summary, wide: true,
                 p { class: "text-sm leading-relaxed text-base-content/80",
                     "Everything OpenLDAP 2.6 offers, not only what this server has. Each is marked from the live server: "
                     Mark { text: "in use", level: 3 }

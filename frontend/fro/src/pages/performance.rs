@@ -2,6 +2,7 @@
 //! slow, how to measure it, and what to tune. Mentions openldap.nix's
 //! indexes and log level; change them together.
 use super::tile::{Tile, H4, PRE};
+use crate::app::Route;
 use crate::components::{WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 
@@ -28,7 +29,7 @@ olcIdleTimeout  0         idle connections kept for ever";
 pub(super) fn PerformanceTile() -> Element {
     rsx! {
         Tile {
-            title: "LDAP performance",
+            title: "LDAP performance", to: Route::ConceptPerformance {},
             summary: "Directories are built to answer reads fast. What keeps them fast: indexes, enough memory, cheap binds, and searches that ask for little.".to_string(),
             wide: true,
             div { class: COLS,

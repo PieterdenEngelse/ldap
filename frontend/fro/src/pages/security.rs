@@ -586,7 +586,12 @@ pub(super) fn check_detail(s: &Option<Result<Status, String>>, name: &str) -> Op
 /// How connections between this app and the directory are encrypted: what
 /// the server offers and how the app is set to connect, both read live.
 #[component]
-fn EncryptionTile() -> Element {
+pub(super) fn EncryptionTile(
+    /// Only the info button opening the modal, without the card: for the
+    /// topic's sub-page heading.
+    #[props(default)]
+    info_only: bool,
+) -> Element {
     let status = use_resource(api::status);
     let health = use_resource(api::health);
     let s = status.read().clone();
@@ -715,6 +720,9 @@ fn EncryptionTile() -> Element {
             }
         }
     };
+    if info_only {
+        return rsx! { InfoButton { title: "Encryption", wide: true, {body} } };
+    }
     rsx! {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",
@@ -731,7 +739,12 @@ fn EncryptionTile() -> Element {
 /// How clients prove who they are to the directory: the kinds of bind, which
 /// accounts this server has, and what the server offers right now.
 #[component]
-fn AuthenticationTile() -> Element {
+pub(super) fn AuthenticationTile(
+    /// Only the info button opening the modal, without the card: for the
+    /// topic's sub-page heading.
+    #[props(default)]
+    info_only: bool,
+) -> Element {
     let status = use_resource(api::status);
     let s = status.read().clone();
     let unreadable = match &s {
@@ -852,6 +865,9 @@ fn AuthenticationTile() -> Element {
             }
         }
     };
+    if info_only {
+        return rsx! { InfoButton { title: "Authentication", wide: true, {body} } };
+    }
     rsx! {
         div { class: "card max-w-xl bg-base-100 shadow",
             div { class: "card-body",

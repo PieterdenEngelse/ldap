@@ -1,10 +1,16 @@
 mod auth_plugins;
+mod auth_sasl;
 mod authentication_diagram;
 mod authorisation;
 mod change;
 mod concept;
 mod config;
+mod config_acl;
 mod config_core_schema;
+mod config_dbsection;
+mod config_schema;
+mod config_security;
+mod config_slapd;
 mod config_slapdconf;
 mod config_topic;
 mod diagram;
@@ -26,6 +32,7 @@ mod schema;
 mod security;
 mod security_diagram;
 mod security_topic;
+mod subpage;
 mod text_format;
 mod tile;
 
@@ -45,4 +52,8 @@ pub use plugins::Plugins;
 pub use schema::Schema;
 pub use security::Security;
 pub use security_topic::SecurityTopic;
+pub use subpage::{
+    AuthenticationSub, ConceptPerformance, DistributedTopic, HomeTopic, PluginsTopic,
+    TextFormatTopic,
+};
 pub use text_format::TextFormat;
