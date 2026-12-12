@@ -94,6 +94,24 @@ deploy: build-deploy build-frontend-deploy
         systemctl --user restart ldap.service
         echo "backend changed: restarted ldap.service"
     fi
+    # home-manager installs programs the app uses, such as the GUI page's
+    # clients. Switch only when the built generation differs from the active
+    # one; skipped where home-manager is not installed. A switch restarts
+    # user services home-manager manages (xfconf among them on XFCE), which
+    # can take the panel and sandboxed apps down with it.
+    if command -v home-manager >/dev/null; then
+        new=$(home-manager build --no-out-link 2>/dev/null | tail -n 1)
+        cur=$(readlink -f "${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/gcroots/current-home" 2>/dev/null || true)
+        if [ -z "$new" ]; then
+            echo "home-manager build failed: not switched (run home-manager build to see why)"
+            exit 1
+        elif [ "$new" = "$cur" ]; then
+            echo "home-manager: already active, no switch"
+        else
+            echo "home-manager: configuration changed, switching"
+            home-manager switch
+        fi
+    fi
 
 # The env file is written only if absent - it may hold settings by now. Then
 # `just deploy` puts the binary and bundle where the unit expects them.

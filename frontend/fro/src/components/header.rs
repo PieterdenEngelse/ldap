@@ -22,6 +22,8 @@ pub fn Header() -> Element {
                     Link { class: "link link-hover", to: Route::Log {}, "Log" }
                     Link { class: "link link-hover", to: Route::OpenLdap {}, "OpenLDAP" }
                     Link { class: "link link-hover", to: Route::Plugins {}, "Plugins" }
+                    Link { class: "link link-hover", to: Route::Commands {}, "Commands" }
+                    Link { class: "link link-hover", to: Route::Gui {}, "GUI" }
                 }
             }
             div { class: "flex flex-none items-center justify-center", StatusLight {} }

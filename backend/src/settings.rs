@@ -83,6 +83,16 @@ pub const SETTINGS: &[Setting] = &[
         default: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/..")),
         help: "The repository the Home page's just deploy and just install-service run in.",
     },
+    Setting {
+        name: "LDAP_APP_PHPLDAPADMIN_URL",
+        default: None,
+        help: "Where phpLDAPadmin is served, e.g. http://localhost/phpldapadmin. Set: the GUI page links its name there. Unset: no link.",
+    },
+    Setting {
+        name: "LDAP_APP_LAM_URL",
+        default: None,
+        help: "Where LDAP Account Manager is served, e.g. http://localhost/lam. Set: the GUI page links its name there. Unset: no link.",
+    },
 ];
 
 /// The value of a registered setting: the environment, else its default.

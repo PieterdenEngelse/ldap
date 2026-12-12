@@ -412,7 +412,7 @@ fn Graph(lay: Layout, sel: Option<usize>, selected: Signal<Option<String>>) -> E
                                 x: "{lay.x[i] + PAD_X}",
                                 y: "{mid(i)}",
                                 dominant_baseline: "central",
-                                class: if is_sel { "fill-base-content font-mono text-[12px] font-bold" } else { "fill-base-content font-mono text-[12px]" },
+                                class: if is_sel { "fill-base-content font-mono text-xs font-bold" } else { "fill-base-content font-mono text-xs" },
                                 "{name}"
                             }
                         }

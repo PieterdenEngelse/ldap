@@ -24,6 +24,8 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/schema-stats", get(schema_stats))
         .route("/api/root-dse", get(root_dse))
         .route("/api/service/run/{id}", post(run_service))
+        .route("/api/gui", get(gui_list))
+        .route("/api/gui/start/{id}", post(gui_start))
         .route("/api/admin/config", get(admin_config))
         .route("/api/admin/monitor", get(admin_monitor))
         .route("/api/admin/schema", get(admin_schema))
@@ -135,6 +137,34 @@ async fn run_service(headers: HeaderMap, Path(id): Path<String>) -> (StatusCode,
     }
     match crate::service::run(&id).await {
         Ok(r) => (StatusCode::OK, Json(json!(r))),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({ "error": e }))),
+    }
+}
+
+/// The GUI page's programs and whether each can be started here.
+async fn gui_list() -> Json<Value> {
+    Json(json!(crate::gui::list()))
+}
+
+/// Start one of the GUI page's desktop programs. The same two guards as
+/// run_service: the page's own header, and no foreign origin.
+async fn gui_start(headers: HeaderMap, Path(id): Path<String>) -> (StatusCode, Json<Value>) {
+    if headers.get("x-ldap-app").and_then(|v| v.to_str().ok()) != Some("run") {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "missing X-Ldap-App: run" })),
+        );
+    }
+    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
+        if !is_local_origin(origin) {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "error": format!("origin {origin} is not this machine") })),
+            );
+        }
+    }
+    match crate::gui::start(&id) {
+        Ok(p) => (StatusCode::OK, Json(json!({ "started": p }))),
         Err(e) => (StatusCode::NOT_FOUND, Json(json!({ "error": e }))),
     }
 }

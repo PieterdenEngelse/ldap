@@ -253,6 +253,42 @@ pub async fn run_service(id: &str) -> Result<Ran, String> {
     })
 }
 
+/// GET /api/gui. Mirrors the backend's `gui::Program`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct GuiProgram {
+    pub id: Option<String>,
+    /// "start" or "open"; None when this machine cannot start it.
+    pub action: Option<String>,
+    pub target: Option<String>,
+    /// Made for the app's operating system, so worth installing.
+    #[serde(default)]
+    pub runs_here: bool,
+}
+
+pub async fn gui_list() -> Result<Vec<GuiProgram>, String> {
+    get_json("/api/gui").await
+}
+
+/// POST /api/gui/start/{id}: the program started, or why not.
+pub async fn gui_start(id: &str) -> Result<String, String> {
+    let path = format!("/api/gui/start/{id}");
+    let res = reqwest::Client::new()
+        .post(api_url(&path))
+        .header("X-Ldap-App", "run")
+        .send()
+        .await
+        .map_err(|e| format!("backend not reachable: {e}"))?;
+    let v: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("{path}: unreadable answer: {e}"))?;
+    match (v["started"].as_str(), v["error"].as_str()) {
+        (Some(p), _) => Ok(p.to_string()),
+        (_, Some(e)) => Err(e.to_string()),
+        _ => Err(format!("{path}: unexpected answer")),
+    }
+}
+
 /// The admin connection, as the backend reports it (backend: admin.rs).
 #[derive(Clone, Debug, Deserialize, PartialEq, Default)]
 pub struct AdminInfo {

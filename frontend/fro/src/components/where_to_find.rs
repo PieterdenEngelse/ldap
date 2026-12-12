@@ -72,6 +72,15 @@ const MAN: Place = p(
     "no manual pages: the online copy linked above",
 );
 
+/// MAN without "linked above": the Commands modals have no online link.
+const COMMAND_MAN: Place = p(
+    "The manual page",
+    "man <name>",
+    "man <name>",
+    "man <name>",
+    "no manual pages: the same pages are online at openldap.org/software/man.cgi",
+);
+
 const SASL_LIB: Place = p(
     "Mechanism plugins",
     "the cyrus-sasl package's lib/sasl2 in the Nix store",
@@ -609,6 +618,46 @@ pub fn places(key: &str) -> &'static [Place] {
                     "the same",
                     "Performance Monitor: NTDS > LDAP Active Threads",
                 ),
+            ];
+            &P
+        }
+        "client-commands" => {
+            const P: [Place; 3] = [
+                p(
+                    "The programs",
+                    "the openldap package's bin/, on PATH through environment.systemPackages",
+                    "/usr/bin, package ldap-utils",
+                    "/usr/bin, package openldap-clients",
+                    "no ldap* tools: ldp.exe, dsquery, dsmod and the ActiveDirectory PowerShell module (Get-ADObject) do the same work",
+                ),
+                p(
+                    "Defaults they read",
+                    "/etc/openldap/ldap.conf, then ~/.ldaprc",
+                    "/etc/ldap/ldap.conf, then ~/.ldaprc",
+                    "/etc/openldap/ldap.conf, then ~/.ldaprc",
+                    "the domain the machine is joined to",
+                ),
+                COMMAND_MAN,
+            ];
+            &P
+        }
+        "server-commands" => {
+            const P: [Place; 3] = [
+                p(
+                    "The programs",
+                    "the openldap package's bin/ (slap* tools) and libexec/slapd",
+                    "/usr/sbin, package slapd",
+                    "/usr/sbin, package openldap-servers",
+                    "ntdsutil, dsdbutil, repadmin and dcdiag on a domain controller",
+                ),
+                p(
+                    "The configuration they open",
+                    "-F /etc/openldap/slapd.d",
+                    "-F /etc/ldap/slapd.d",
+                    "-F /etc/openldap/slapd.d",
+                    "the directory itself: CN=Configuration,DC=...",
+                ),
+                COMMAND_MAN,
             ];
             &P
         }

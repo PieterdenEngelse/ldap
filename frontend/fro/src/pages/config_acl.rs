@@ -272,7 +272,7 @@ pub(super) fn ConfigAclTile() -> Element {
                                         }
                                     }
                                 }
-                                div { class: "mt-1 rounded bg-base-200 px-2 py-1 font-mono text-[11px] break-all text-base-content/70", "{rule.raw}" }
+                                div { class: "mt-1 rounded bg-base-200 px-2 py-1 font-mono text-xs break-all text-base-content/70", "{rule.raw}" }
                             }
                         }
                     }

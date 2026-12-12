@@ -6,6 +6,7 @@ pub mod admin;
 pub mod api;
 pub mod config;
 pub mod directory;
+pub mod gui;
 pub mod parts;
 pub mod service;
 pub mod settings;
