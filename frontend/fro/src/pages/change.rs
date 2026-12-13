@@ -6,7 +6,7 @@ use super::tile::PRE;
 
 /// Prepared blocks wrap instead of scrolling sideways in a narrow tile.
 const WRAP: &str = "whitespace-pre-wrap break-all";
-use crate::components::INFO_PARA_CLASS;
+use crate::components::{INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -133,19 +133,19 @@ pub fn Prepared(ldif: String, nix: String, nixos: Option<String>, looks_nixos: b
     rsx! {
         div { class: "mt-3 rounded-box border border-base-300 p-3",
             div { class: "text-sm font-semibold", "Prepared change" }
-            p { class: "mt-1 text-xs text-base-content/70",
+            p { class: "mt-1 {NOTE_CLASS}",
                 "Save as change.ldif and apply as an identity that may write cn=config - here root over the socket:"
             }
             pre { class: "{PRE} {WRAP}", "{ldif}" }
             pre { class: "{PRE} {WRAP}", "sudo ldapmodify -Y EXTERNAL -H ldapi:/// -f change.ldif" }
             if let Some(file) = nixos {
-                p { class: "mt-2 text-xs text-base-content/70",
+                p { class: "mt-2 {NOTE_CLASS}",
                     "This server is NixOS-managed, where cn=config is rebuilt read-only at every start: make the change in {file} instead, then rebuild."
                 }
                 pre { class: "{PRE} {WRAP}", "{nix}" }
                 pre { class: "{PRE} {WRAP}", "sudo nixos-rebuild switch" }
             } else if looks_nixos {
-                p { class: "mt-2 text-xs text-warning",
+                p { class: "mt-2 text-sm text-warning",
                     "cn=config names files in /nix/store, so this server looks NixOS-managed: an ldapmodify change will not survive a restart. Set LDAP_APP_NIXOS_CONFIG to the file declaring services.openldap to see the NixOS form."
                 }
             }

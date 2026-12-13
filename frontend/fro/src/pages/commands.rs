@@ -6,7 +6,7 @@
 //! (2026-12-12); change them with a new OpenLDAP release.
 use super::tile::{H4, PRE};
 use crate::app::Route;
-use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS};
+use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 
@@ -445,7 +445,7 @@ fn CommandLink(c: &'static Command, common: String, place: &'static str) -> Elem
                     div { class: "break-inside-avoid",
                         h4 { class: "{H4} mt-4", "Options" }
                         OptionTable { rows: c.options }
-                        p { class: "mt-1 text-xs text-base-content/60", "{common}" }
+                        p { class: "mt-1 {NOTE_CLASS}", "{common}" }
                     }
                 }
                 h4 { class: "{H4} mt-4", "Examples" }

@@ -2,6 +2,7 @@
 //! libraries and the modules really are on the server the app runs on,
 //! found live by the backend (parts.rs) - not a distribution's defaults.
 use crate::api;
+use crate::components::NOTE_CLASS;
 use dioxus::prelude::*;
 
 #[component]
@@ -9,17 +10,17 @@ pub fn PartsHere() -> Element {
     let parts = use_resource(api::admin_parts);
     let p = match &*parts.read() {
         None => {
-            return rsx! { p { class: "mt-5 text-xs text-base-content/60", "Finding the parts on this machine…" } }
+            return rsx! { p { class: "mt-5 {NOTE_CLASS}", "Finding the parts on this machine…" } }
         }
         Some(Err(e)) => {
-            return rsx! { p { class: "mt-5 text-xs text-error", "Backend unreachable: {e}" } }
+            return rsx! { p { class: "mt-5 text-sm text-error", "Backend unreachable: {e}" } }
         }
         Some(Ok(p)) => p.clone(),
     };
     rsx! {
         h4 { class: "mt-5 text-sm font-semibold", "On this machine" }
         if let Some(e) = &p.error {
-            p { class: "mt-1 text-xs text-warning", "{e}: slapd's own location is unknown." }
+            p { class: "mt-1 text-sm text-warning", "{e}: slapd's own location is unknown." }
         }
         table { class: "table table-xs mt-1 w-full table-fixed text-xs",
             tbody {
@@ -41,7 +42,7 @@ pub fn PartsHere() -> Element {
                 }
             }
         }
-        p { class: "mt-1 text-xs text-base-content/60",
+        p { class: "mt-1 {NOTE_CLASS}",
             "Found just now by the backend: slapd from its systemd unit, the tools on PATH, the libraries slapd and ldapsearch are linked against (ldd), the modules from cn=config's olcModulePath. → is the file a path really is, after symbolic links."
         }
     }

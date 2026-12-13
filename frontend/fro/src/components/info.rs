@@ -37,6 +37,16 @@ pub fn InfoIcon() -> Element {
 /// children matches the paragraphs split out of `body`.
 pub const INFO_PARA_CLASS: &str = "mt-3 text-sm leading-relaxed text-base-content/80";
 
+/// A sentence of secondary text: a note under a table, a hint, a status or
+/// "found by" line. 14px like the rest of the prose, faded only by colour -
+/// 12px sans at low opacity reads smaller than the 12px monospace beside it.
+/// Margins go at the call site: class: "mt-2 {NOTE_CLASS}".
+pub const NOTE_CLASS: &str = "text-sm leading-relaxed text-base-content/70";
+
+/// A one-line label, such as "Now: <value>" - the only sans text allowed at
+/// 12px. Never for a sentence of explanation: that is NOTE_CLASS.
+pub const LABEL_CLASS: &str = "text-xs";
+
 /// A button that explains the thing it sits next to. Owns its open state.
 /// `body` is split into paragraphs on a blank line; `children` render after
 /// it, for paragraphs that need markup (a coloured term) a string cannot hold.
@@ -94,49 +104,65 @@ pub fn InfoButton(
         }
 
         if open() {
-            div {
-                class: "fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm",
-                onclick: move |_| open.set(false),
-                // Focusable and focused on mount, so Escape reaches the handler.
-                tabindex: "-1",
-                onmounted: move |e: Event<MountedData>| async move {
-                    let _ = e.set_focus(true).await;
-                },
-                // Stops here, so Escape in a modal opened from inside another
-                // closes only the top one, not every modal it bubbles through.
-                onkeydown: move |e: Event<KeyboardData>| {
-                    if e.key() == Key::Escape {
-                        e.stop_propagation();
-                        open.set(false);
-                    }
-                },
-                div {
-                    // whitespace-normal: a parent such as .stat-title may be
-                    // nowrap, and it inherits through position: fixed.
-                    class: if wide { "max-h-full w-full max-w-none overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" },
-                    onclick: move |e: Event<MouseData>| e.stop_propagation(),
-                    div { class: "mb-3 flex items-start justify-between gap-3",
-                        h3 { class: "text-base font-semibold", "{title}" }
-                        button {
-                            class: "btn btn-ghost btn-sm",
-                            onclick: move |_| open.set(false),
-                            "Close"
-                        }
-                    }
-                    for (i , para) in body
-                        .split("\n\n")
-                        .map(str::trim)
-                        .filter(|p| !p.is_empty())
-                        .enumerate()
-                    {
-                        p {
-                            key: "{i}",
-                            class: if i == 0 { "text-sm leading-relaxed text-base-content/80" } else { INFO_PARA_CLASS },
-                            "{para}"
-                        }
-                    }
-                    {children}
+            InfoModal { title, body, wide, onclose: move |_| open.set(false), {children} }
+        }
+    }
+}
+
+/// The overlay itself, for a caller that keeps its own open state - such as
+/// a drawing whose words each open their own modal. Rendered only while
+/// open; `onclose` fires on the backdrop, Close and Escape.
+#[component]
+pub fn InfoModal(
+    title: String,
+    #[props(default)] body: String,
+    #[props(default)] wide: bool,
+    onclose: EventHandler<()>,
+    #[props(default)] children: Element,
+) -> Element {
+    rsx! {
+        div {
+            class: "fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm",
+            onclick: move |_| onclose.call(()),
+            // Focusable and focused on mount, so Escape reaches the handler.
+            tabindex: "-1",
+            onmounted: move |e: Event<MountedData>| async move {
+                let _ = e.set_focus(true).await;
+            },
+            // Stops here, so Escape in a modal opened from inside another
+            // closes only the top one, not every modal it bubbles through.
+            onkeydown: move |e: Event<KeyboardData>| {
+                if e.key() == Key::Escape {
+                    e.stop_propagation();
+                    onclose.call(());
                 }
+            },
+            div {
+                // whitespace-normal: a parent such as .stat-title may be
+                // nowrap, and it inherits through position: fixed.
+                class: if wide { "max-h-full w-full max-w-none overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" } else { "max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto whitespace-normal rounded-box border border-base-300 bg-base-100 p-5 font-sans font-normal shadow-2xl" },
+                onclick: move |e: Event<MouseData>| e.stop_propagation(),
+                div { class: "mb-3 flex items-start justify-between gap-3",
+                    h3 { class: "text-base font-semibold", "{title}" }
+                    button {
+                        class: "btn btn-ghost btn-sm",
+                        onclick: move |_| onclose.call(()),
+                        "Close"
+                    }
+                }
+                for (i , para) in body
+                    .split("\n\n")
+                    .map(str::trim)
+                    .filter(|p| !p.is_empty())
+                    .enumerate()
+                {
+                    p {
+                        key: "{i}",
+                        class: if i == 0 { "text-sm leading-relaxed text-base-content/80" } else { INFO_PARA_CLASS },
+                        "{para}"
+                    }
+                }
+                {children}
             }
         }
     }

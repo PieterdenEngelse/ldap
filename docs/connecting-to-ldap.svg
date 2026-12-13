@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" role="img" aria-label="Every login reaches the directory through a middleman" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <style>
+    .box { fill: #ffffff; stroke: #c9cdd3; stroke-width: 1.25; }
+    .dir { fill: #e8f0fd; stroke: #2f6fd6; stroke-width: 2; }
+    .name { fill: #c2410c; font-size: 15px; font-weight: 600; }
+    .line { fill: #374151; font-size: 13.5px; }
+    .head { fill: #6b7280; font-size: 13px; }
+    .title { fill: #111827; font-size: 16px; font-weight: 600; }
+    .wire { stroke: #9ca3af; stroke-width: 1.5; fill: none; }
+    .tip { fill: #9ca3af; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2430; stroke: #4b5263; }
+      .dir { fill: #1e2a44; stroke: #6ea0f5; }
+      .name { fill: #fb923c; }
+      .line { fill: #d1d5db; }
+      .head { fill: #9ca3af; }
+      .title { fill: #f3f4f6; }
+      .wire { stroke: #6b7280; }
+      .tip { fill: #6b7280; }
+    }
+  </style>
+  <text class="title" x="10" y="24">Every login reaches the directory through a middleman</text>
+  <text class="head" x="10" y="58">Where the login starts</text>
+  <text class="head" x="290" y="58">The middleman: searches, then binds</text>
+  <text class="head" x="720" y="58">The directory</text>
+
+  <!-- connectors: start → middleman → directory, one per row -->
+  <g>
+    <path class="wire" d="M230 105H281"/><polygon class="tip" points="288,105 279,100.5 279,109.5"/>
+    <path class="wire" d="M230 185H281"/><polygon class="tip" points="288,185 279,180.5 279,189.5"/>
+    <path class="wire" d="M230 265H281"/><polygon class="tip" points="288,265 279,260.5 279,269.5"/>
+    <path class="wire" d="M230 365H281" stroke-dasharray="5 4"/><polygon class="tip" points="288,365 279,360.5 279,369.5"/>
+    <path class="wire" d="M650 105H711"/><polygon class="tip" points="718,105 709,100.5 709,109.5"/>
+    <path class="wire" d="M650 185H711"/><polygon class="tip" points="718,185 709,180.5 709,189.5"/>
+    <path class="wire" d="M650 265H711"/><polygon class="tip" points="718,265 709,260.5 709,269.5"/>
+    <path class="wire" d="M650 365H711" stroke-dasharray="5 4"/><polygon class="tip" points="718,365 709,360.5 709,369.5"/>
+  </g>
+
+  <!-- where the login starts -->
+  <rect class="box" x="10" y="75" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="99">Linux login</text><text class="line" x="22" y="120">login, ssh, sudo</text>
+  <rect class="box" x="10" y="155" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="179">Login screen</text><text class="line" x="22" y="200">GLPI, Grafana, Nextcloud</text>
+  <rect class="box" x="10" y="235" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="259">Single sign-on apps</text><text class="line" x="22" y="280">OpenID Connect, SAML</text>
+  <rect class="box" x="10" y="335" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="359">Windows login</text><text class="line" x="22" y="380">a domain-joined computer</text>
+
+  <!-- the middleman -->
+  <rect class="box" x="290" y="75" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="99">PAM and NSS, via SSSD</text><text class="line" x="302" y="120">caches users, checks passwords by bind</text>
+  <rect class="box" x="290" y="155" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="179">The application itself</text><text class="line" x="302" y="200">search as service account, bind as user</text>
+  <rect class="box" x="290" y="235" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="259">Keycloak or another SSO server</text><text class="line" x="302" y="280">the only one that talks LDAP</text>
+  <rect class="box" x="290" y="335" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="359">Domain controller</text><text class="line" x="302" y="380">Kerberos, Netlogon, group policy</text>
+
+  <!-- the directories -->
+  <rect class="dir" x="720" y="75" width="270" height="220" rx="8"/>
+  <text class="name" x="732" y="99">OpenLDAP</text>
+  <text class="line" x="732" y="120">users, groups,</text><text class="line" x="732" y="140">service accounts</text>
+  <rect class="box" x="720" y="335" width="270" height="60" rx="8"/>
+  <text class="name" x="732" y="359">Active Directory</text><text class="line" x="732" y="380">not OpenLDAP</text>
+</svg>

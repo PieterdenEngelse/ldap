@@ -4,10 +4,10 @@
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
 use crate::pages::{
-    AppLog, AuthenticationSub, Commands, CommandsSide, Concept, ConceptPerformance, Config,
-    ConfigTopic, DistributedDirectories, DistributedTopic, Gui, Home, HomeTopic, Log, Monitor,
-    MonitorTopic, ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic,
-    Schema, Security, SecurityTopic, TextFormat, TextFormatTopic,
+    AppLog, AuthenticationSub, AuthorisationSub, Commands, CommandsSide, Concept,
+    ConceptPerformance, Config, ConfigTopic, DistributedDirectories, DistributedTopic, Gui, Home,
+    HomeTopic, Log, Monitor, MonitorTopic, ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound,
+    Plugins, PluginsTopic, Schema, Security, SecurityTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -42,6 +42,8 @@ pub enum Route {
         SecurityTopic { topic: String },
         #[route("/security/authentication/:sub")]
         AuthenticationSub { sub: String },
+        #[route("/security/authorisation/:sub")]
+        AuthorisationSub { sub: String },
         #[route("/openldap")]
         OpenLdap {},
         #[route("/openldap/:topic")]

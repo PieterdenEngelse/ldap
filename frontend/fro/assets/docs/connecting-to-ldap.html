@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Connecting to LDAP</title>
+  <style>
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+font-size: 12pt;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <meta name="color-scheme" content="light dark">
+  <style>
+:root { --bg: #ffffff; --fg: #1f2937; --muted: #6b7280; --rule: #e5e7eb; --code: #f3f4f6; --link: #2563eb; }
+@media (prefers-color-scheme: dark) {
+:root { --bg: #161a22; --fg: #e5e7eb; --muted: #9ca3af; --rule: #2d3340; --code: #222834; --link: #7aa7ff; }
+}
+html { background: var(--bg); }
+body { margin: 0 auto; max-width: 52rem; padding: 2rem 1rem 4rem; color: var(--fg); background: var(--bg);
+font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 1.75rem; margin: 0 0 .25rem; }
+h1 + p { color: var(--muted); margin-top: 0; }
+h2 { font-size: 1.3rem; margin-top: 2.25rem; padding-bottom: .25rem; border-bottom: 1px solid var(--rule); }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+a { color: var(--link); }
+code { font: .88em ui-monospace, "SFMono-Regular", Menlo, monospace; background: var(--code); padding: .1em .3em; border-radius: 4px; }
+pre { background: var(--code); padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92em; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--rule); }
+th { color: var(--muted); font-weight: 600; }
+img { max-width: 100%; height: auto; display: block; margin: 1.25rem 0; }
+figcaption { display: none; }
+header#title-block-header { display: none; }
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Connecting to LDAP</h1>
+</header>
+<h1 id="connecting-to-ldap">Connecting to LDAP</h1>
+<p>2026-12-13</p>
+<p>Nothing logs in to LDAP directly: a system in between - SSSD on
+Linux, the application itself, or a single sign-on server - searches the
+directory for the user and checks the password with a bind. Windows is
+the exception: it logs in against Active Directory, which OpenLDAP
+cannot stand in for.</p>
+<p><img role="img" aria-label="Every login reaches the directory through a middleman: Linux logins, login screens and single sign-on apps reach OpenLDAP through SSSD, the application or an SSO server; Windows logins go through a domain controller to Active Directory" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDQxMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJFdmVyeSBsb2dpbiByZWFjaGVzIHRoZSBkaXJlY3RvcnkgdGhyb3VnaCBhIG1pZGRsZW1hbiIgZm9udC1mYW1pbHk9InN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgU2Vnb2UgVUksIHNhbnMtc2VyaWYiPgogIDxzdHlsZT4KICAgIC5ib3ggeyBmaWxsOiAjZmZmZmZmOyBzdHJva2U6ICNjOWNkZDM7IHN0cm9rZS13aWR0aDogMS4yNTsgfQogICAgLmRpciB7IGZpbGw6ICNlOGYwZmQ7IHN0cm9rZTogIzJmNmZkNjsgc3Ryb2tlLXdpZHRoOiAyOyB9CiAgICAubmFtZSB7IGZpbGw6ICNjMjQxMGM7IGZvbnQtc2l6ZTogMTVweDsgZm9udC13ZWlnaHQ6IDYwMDsgfQogICAgLmxpbmUgeyBmaWxsOiAjMzc0MTUxOyBmb250LXNpemU6IDEzLjVweDsgfQogICAgLmhlYWQgeyBmaWxsOiAjNmI3MjgwOyBmb250LXNpemU6IDEzcHg7IH0KICAgIC50aXRsZSB7IGZpbGw6ICMxMTE4Mjc7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDYwMDsgfQogICAgLndpcmUgeyBzdHJva2U6ICM5Y2EzYWY7IHN0cm9rZS13aWR0aDogMS41OyBmaWxsOiBub25lOyB9CiAgICAudGlwIHsgZmlsbDogIzljYTNhZjsgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICAuYm94IHsgZmlsbDogIzFmMjQzMDsgc3Ryb2tlOiAjNGI1MjYzOyB9CiAgICAgIC5kaXIgeyBmaWxsOiAjMWUyYTQ0OyBzdHJva2U6ICM2ZWEwZjU7IH0KICAgICAgLm5hbWUgeyBmaWxsOiAjZmI5MjNjOyB9CiAgICAgIC5saW5lIHsgZmlsbDogI2QxZDVkYjsgfQogICAgICAuaGVhZCB7IGZpbGw6ICM5Y2EzYWY7IH0KICAgICAgLnRpdGxlIHsgZmlsbDogI2YzZjRmNjsgfQogICAgICAud2lyZSB7IHN0cm9rZTogIzZiNzI4MDsgfQogICAgICAudGlwIHsgZmlsbDogIzZiNzI4MDsgfQogICAgfQogIDwvc3R5bGU+CiAgPHRleHQgY2xhc3M9InRpdGxlIiB4PSIxMCIgeT0iMjQiPkV2ZXJ5IGxvZ2luIHJlYWNoZXMgdGhlIGRpcmVjdG9yeSB0aHJvdWdoIGEgbWlkZGxlbWFuPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJoZWFkIiB4PSIxMCIgeT0iNTgiPldoZXJlIHRoZSBsb2dpbiBzdGFydHM8L3RleHQ+CiAgPHRleHQgY2xhc3M9ImhlYWQiIHg9IjI5MCIgeT0iNTgiPlRoZSBtaWRkbGVtYW46IHNlYXJjaGVzLCB0aGVuIGJpbmRzPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJoZWFkIiB4PSI3MjAiIHk9IjU4Ij5UaGUgZGlyZWN0b3J5PC90ZXh0PgoKICA8IS0tIGNvbm5lY3RvcnM6IHN0YXJ0IOKGkiBtaWRkbGVtYW4g4oaSIGRpcmVjdG9yeSwgb25lIHBlciByb3cgLS0+CiAgPGc+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTIzMCAxMDVIMjgxIi8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSIyODgsMTA1IDI3OSwxMDAuNSAyNzksMTA5LjUiLz4KICAgIDxwYXRoIGNsYXNzPSJ3aXJlIiBkPSJNMjMwIDE4NUgyODEiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjI4OCwxODUgMjc5LDE4MC41IDI3OSwxODkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik0yMzAgMjY1SDI4MSIvPjxwb2x5Z29uIGNsYXNzPSJ0aXAiIHBvaW50cz0iMjg4LDI2NSAyNzksMjYwLjUgMjc5LDI2OS41Ii8+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTIzMCAzNjVIMjgxIiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjI4OCwzNjUgMjc5LDM2MC41IDI3OSwzNjkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik02NTAgMTA1SDcxMSIvPjxwb2x5Z29uIGNsYXNzPSJ0aXAiIHBvaW50cz0iNzE4LDEwNSA3MDksMTAwLjUgNzA5LDEwOS41Ii8+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTY1MCAxODVINzExIi8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSI3MTgsMTg1IDcwOSwxODAuNSA3MDksMTg5LjUiLz4KICAgIDxwYXRoIGNsYXNzPSJ3aXJlIiBkPSJNNjUwIDI2NUg3MTEiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjcxOCwyNjUgNzA5LDI2MC41IDcwOSwyNjkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik02NTAgMzY1SDcxMSIgc3Ryb2tlLWRhc2hhcnJheT0iNSA0Ii8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSI3MTgsMzY1IDcwOSwzNjAuNSA3MDksMzY5LjUiLz4KICA8L2c+CgogIDwhLS0gd2hlcmUgdGhlIGxvZ2luIHN0YXJ0cyAtLT4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSIxMCIgeT0iNzUiIHdpZHRoPSIyMjAiIGhlaWdodD0iNjAiIHJ4PSI4Ii8+CiAgPHRleHQgY2xhc3M9Im5hbWUiIHg9IjIyIiB5PSI5OSI+TGludXggbG9naW48L3RleHQ+PHRleHQgY2xhc3M9ImxpbmUiIHg9IjIyIiB5PSIxMjAiPmxvZ2luLCBzc2gsIHN1ZG88L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjE1NSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjE3OSI+TG9naW4gc2NyZWVuPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIyMiIgeT0iMjAwIj5HTFBJLCBHcmFmYW5hLCBOZXh0Y2xvdWQ8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjIzNSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjI1OSI+U2luZ2xlIHNpZ24tb24gYXBwczwvdGV4dD48dGV4dCBjbGFzcz0ibGluZSIgeD0iMjIiIHk9IjI4MCI+T3BlbklEIENvbm5lY3QsIFNBTUw8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjMzNSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjM1OSI+V2luZG93cyBsb2dpbjwvdGV4dD48dGV4dCBjbGFzcz0ibGluZSIgeD0iMjIiIHk9IjM4MCI+YSBkb21haW4tam9pbmVkIGNvbXB1dGVyPC90ZXh0PgoKICA8IS0tIHRoZSBtaWRkbGVtYW4gLS0+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMjkwIiB5PSI3NSIgd2lkdGg9IjM2MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMzAyIiB5PSI5OSI+UEFNIGFuZCBOU1MsIHZpYSBTU1NEPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjEyMCI+Y2FjaGVzIHVzZXJzLCBjaGVja3MgcGFzc3dvcmRzIGJ5IGJpbmQ8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMjkwIiB5PSIxNTUiIHdpZHRoPSIzNjAiIGhlaWdodD0iNjAiIHJ4PSI4Ii8+CiAgPHRleHQgY2xhc3M9Im5hbWUiIHg9IjMwMiIgeT0iMTc5Ij5UaGUgYXBwbGljYXRpb24gaXRzZWxmPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjIwMCI+c2VhcmNoIGFzIHNlcnZpY2UgYWNjb3VudCwgYmluZCBhcyB1c2VyPC90ZXh0PgogIDxyZWN0IGNsYXNzPSJib3giIHg9IjI5MCIgeT0iMjM1IiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjYwIiByeD0iOCIvPgogIDx0ZXh0IGNsYXNzPSJuYW1lIiB4PSIzMDIiIHk9IjI1OSI+S2V5Y2xvYWsgb3IgYW5vdGhlciBTU08gc2VydmVyPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjI4MCI+dGhlIG9ubHkgb25lIHRoYXQgdGFsa3MgTERBUDwvdGV4dD4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSIyOTAiIHk9IjMzNSIgd2lkdGg9IjM2MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMzAyIiB5PSIzNTkiPkRvbWFpbiBjb250cm9sbGVyPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjM4MCI+S2VyYmVyb3MsIE5ldGxvZ29uLCBncm91cCBwb2xpY3k8L3RleHQ+CgogIDwhLS0gdGhlIGRpcmVjdG9yaWVzIC0tPgogIDxyZWN0IGNsYXNzPSJkaXIiIHg9IjcyMCIgeT0iNzUiIHdpZHRoPSIyNzAiIGhlaWdodD0iMjIwIiByeD0iOCIvPgogIDx0ZXh0IGNsYXNzPSJuYW1lIiB4PSI3MzIiIHk9Ijk5Ij5PcGVuTERBUDwvdGV4dD4KICA8dGV4dCBjbGFzcz0ibGluZSIgeD0iNzMyIiB5PSIxMjAiPnVzZXJzLCBncm91cHMsPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSI3MzIiIHk9IjE0MCI+c2VydmljZSBhY2NvdW50czwvdGV4dD4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSI3MjAiIHk9IjMzNSIgd2lkdGg9IjI3MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iNzMyIiB5PSIzNTkiPkFjdGl2ZSBEaXJlY3Rvcnk8L3RleHQ+PHRleHQgY2xhc3M9ImxpbmUiIHg9IjczMiIgeT0iMzgwIj5ub3QgT3BlbkxEQVA8L3RleHQ+Cjwvc3ZnPgo=" alt="Every login reaches the directory through a middleman: Linux logins, login screens and single sign-on apps reach OpenLDAP through SSSD, the application or an SSO server; Windows logins go through a domain controller to Active Directory" /></p>
+<h2 id="two-jobs">Two jobs</h2>
+<p>Every system that uses a directory asks it two different questions,
+and they travel by different paths.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>The question</th>
+<th>How the directory answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identity</td>
+<td>Who is <code>jdoe</code>: user id, groups, home directory, shell,
+display name, mail?</td>
+<td>a search, by a service account or anonymously, returning
+attributes</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td>Is this really <code>jdoe</code>: is the password right?</td>
+<td>a bind as the user&#39;s DN with the password typed, or a Kerberos
+ticket</td>
+</tr>
+</tbody>
+</table>
+<p>A third question, what <code>jdoe</code> may do, is usually answered
+by the system itself from the groups it read: group
+<code>glpi-users</code> may log in to GLPI, group <code>wheel</code> may
+use sudo.</p>
+<p>The directory never sees the login screen or the web form. It sees
+LDAP requests from the system in between, which holds a connection to
+the server, reads users and checks passwords on their behalf.</p>
+<h2 id="linux-and-unix">Linux and Unix</h2>
+<p>Linux splits the two jobs between two library layers, and a local
+daemon answers both from the directory.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Job</th>
+<th>Asks</th>
+<th>Configured in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NSS (Name Service Switch)</td>
+<td>identity: <code>getpwnam</code>, <code>getgrnam</code>,
+<code>id</code>, <code>ls -l</code></td>
+<td><code>passwd: files sss</code> means local files first, then
+SSSD</td>
+<td><code>/etc/nsswitch.conf</code></td>
+</tr>
+<tr>
+<td>PAM (Pluggable Authentication Modules)</td>
+<td>authentication at login, <code>su</code>, <code>sudo</code>, ssh,
+screen lock</td>
+<td><code>pam_sss.so</code> in the auth and account stacks</td>
+<td><code>/etc/pam.d/</code></td>
+</tr>
+</tbody>
+</table>
+<p>The daemon in between is usually <strong>SSSD</strong> (System
+Security Services Daemon). It keeps one connection to the server, caches
+users and groups, and can let a user log in while the server is
+unreachable (<code>cache_credentials = True</code>). The older, smaller
+alternative is <strong>nslcd</strong> from nss-pam-ldapd, with
+<code>pam_ldap</code> and <code>/etc/nslcd.conf</code>.</p>
+<p>A minimal SSSD domain for an OpenLDAP server, in
+<code>/etc/sssd/sssd.conf</code> (mode 600):</p>
+<pre><code>[sssd]
+domains = example
+
+[domain/example]
+id_provider = ldap
+auth_provider = ldap
+ldap_uri = ldaps://ldap.example.org
+ldap_search_base = dc=example,dc=org
+ldap_default_bind_dn = cn=svc-sssd,ou=services,dc=example,dc=org
+ldap_default_authtok = &lt;its password&gt;
+ldap_tls_cacert = /etc/ssl/certs/ca.pem
+cache_credentials = True</code></pre>
+<p>SSSD refuses to send passwords over an unencrypted connection:
+<code>auth_provider = ldap</code> needs ldaps:// or StartTLS.</p>
+<h3 id="what-it-reads">What it reads</h3>
+<p>A user must carry the <code>posixAccount</code> object class, a group
+<code>posixGroup</code>. Without them the entry is not a Unix account,
+whatever else it holds.</p>
+<table>
+<thead>
+<tr>
+<th>Attribute</th>
+<th>Becomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uid</code></td>
+<td>the login name</td>
+</tr>
+<tr>
+<td><code>uidNumber</code>, <code>gidNumber</code></td>
+<td>the numeric user id and primary group, unique across the domain</td>
+</tr>
+<tr>
+<td><code>homeDirectory</code>, <code>loginShell</code></td>
+<td>home and shell</td>
+</tr>
+<tr>
+<td><code>gecos</code> or <code>cn</code></td>
+<td>the full name</td>
+</tr>
+<tr>
+<td><code>memberUid</code> (posixGroup)</td>
+<td>the group&#39;s members, by login name</td>
+</tr>
+<tr>
+<td><code>userPassword</code></td>
+<td>checked by a bind, never read</td>
+</tr>
+</tbody>
+</table>
+<p>Sudo rules (<code>sudoRole</code> entries) and ssh public keys
+(<code>sshPublicKey</code>, used through
+<code>sss_ssh_authorizedkeys</code>) can come from the directory too,
+with their schemas loaded.</p>
+<h3 id="per-distribution">Per distribution</h3>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Setup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Debian, Ubuntu</td>
+<td><code>apt install sssd-ldap libnss-sss libpam-sss</code>, then
+<code>sssd.conf</code>; <code>pam-auth-update</code> adds
+<code>pam_sss</code></td>
+</tr>
+<tr>
+<td>RHEL, Fedora</td>
+<td><code>dnf install sssd-ldap</code>, then
+<code>authselect select sssd</code> writes NSS and PAM</td>
+</tr>
+<tr>
+<td>NixOS</td>
+<td><code>services.sssd.enable = true</code> with
+<code>services.sssd.config</code>, or <code>users.ldap.enable</code> for
+nslcd</td>
+</tr>
+</tbody>
+</table>
+<p>Check with <code>getent passwd jdoe</code> (identity) and
+<code>su - jdoe</code> (authentication).</p>
+<h2 id="windows">Windows</h2>
+<p>Windows logs users in against Active Directory, not against LDAP as
+such. A computer is joined to a domain (Settings &gt; Accounts &gt;
+Access work or school, or
+<code>Add-Computer -DomainName example.org</code>). From then on a login
+is a Kerberos exchange with a domain controller, and the user&#39;s groups
+arrive in the ticket. LDAP is how the computer and its tools read the
+directory, not how the password is checked.</p>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>Can Windows log in against it?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Active Directory</td>
+<td>yes: the normal case</td>
+</tr>
+<tr>
+<td>Samba 4 as an AD domain controller</td>
+<td>yes: Samba speaks AD&#39;s protocols, with its own built-in LDAP
+server</td>
+</tr>
+<tr>
+<td>OpenLDAP alone</td>
+<td>no: it has no Kerberos KDC, Netlogon or group policy</td>
+</tr>
+<tr>
+<td>OpenLDAP behind a Samba NT4-style domain</td>
+<td>yes, but that domain type is legacy and lacks modern Windows
+features</td>
+</tr>
+</tbody>
+</table>
+<p>Third-party credential providers that check a password with an LDAP
+bind exist, but they are add-ons outside Windows&#39; own security
+model.</p>
+<p>What works with any LDAP server on Windows: applications. Software
+that does its own login (a web app, a database, a ticketing tool) binds
+to OpenLDAP exactly as it would on Linux, as described under
+Applications.</p>
+<h2 id="applications">Applications</h2>
+<p>An application with an LDAP login does both jobs itself, almost
+always in the same pattern, <strong>search then bind</strong>:</p>
+<ol type="1">
+<li>The user types <code>jdoe</code> and a password into the
+application&#39;s form.</li>
+<li>The application binds as its own <strong>service account</strong>
+and searches for the user:
+<code>(&amp;(objectClass=inetOrgPerson)(uid=jdoe))</code> under its base
+DN.</li>
+<li>Exactly one entry must come back; its DN is now known, such as
+<code>uid=jdoe,ou=people,dc=example,dc=org</code>.</li>
+<li>The application opens a second connection and binds as that DN with
+the typed password. Success means the password is right;
+<code>invalidCredentials</code> (49) means it is not.</li>
+<li>It reads the attributes it needs - name, mail, groups - and creates
+or updates its own local user record.</li>
+</ol>
+<p>The password is never read from the directory; it is only tried in a
+bind. The simpler <strong>direct bind</strong> skips the search and
+builds the DN from a template (<code>uid=%s,ou=people,...</code>), which
+breaks as soon as users live in more than one branch.</p>
+<h3 id="who-may-log-in">Who may log in</h3>
+<p>Access is usually decided by group, in one of two ways:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Filter</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>memberOf</code> on the user</td>
+<td><code>(&amp;(uid=jdoe)(memberOf=cn=app-users,ou=groups,dc=example,dc=org))</code></td>
+<td>the memberOf overlay on the server</td>
+</tr>
+<tr>
+<td>search the group</td>
+<td><code>(&amp;(objectClass=groupOfNames)(member=&lt;user DN&gt;))</code></td>
+<td>nothing extra; one more search</td>
+</tr>
+</tbody>
+</table>
+<h3 id="settings-every-application-asks-for">Settings every application
+asks for</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Typical value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server URL</td>
+<td><code>ldaps://ldap.example.org</code> or <code>ldap://</code> with
+StartTLS</td>
+</tr>
+<tr>
+<td>Base DN</td>
+<td><code>ou=people,dc=example,dc=org</code></td>
+</tr>
+<tr>
+<td>Bind DN and password</td>
+<td>the service account, read access only</td>
+</tr>
+<tr>
+<td>Login attribute</td>
+<td><code>uid</code> (OpenLDAP), <code>sAMAccountName</code> (Active
+Directory)</td>
+</tr>
+<tr>
+<td>User filter</td>
+<td><code>(objectClass=inetOrgPerson)</code>, plus a group
+condition</td>
+</tr>
+<tr>
+<td>CA certificate</td>
+<td>the CA that signed the server&#39;s certificate</td>
+</tr>
+</tbody>
+</table>
+<h3 id="examples">Examples</h3>
+<table>
+<thead>
+<tr>
+<th>Application</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GLPI</td>
+<td>Setup &gt; Authentication &gt; LDAP directories: server, base DN,
+root DN (the bind DN) and its password, connection filter, login
+field</td>
+</tr>
+<tr>
+<td>Apache httpd</td>
+<td><code>mod_authnz_ldap</code>: <code>AuthLDAPURL</code>,
+<code>AuthLDAPBindDN</code>, <code>Require ldap-group</code></td>
+</tr>
+<tr>
+<td>Nextcloud</td>
+<td>the LDAP user and group backend app</td>
+</tr>
+<tr>
+<td>Grafana</td>
+<td><code>ldap.toml</code>: servers, bind DN, search filter, group
+mappings to roles</td>
+</tr>
+<tr>
+<td>Keycloak</td>
+<td>User federation &gt; LDAP; then every application behind Keycloak
+logs in by OpenID Connect or SAML</td>
+</tr>
+</tbody>
+</table>
+<p>A single sign-on server such as Keycloak is the other way to hook
+applications up: only it talks LDAP, and the applications trust its
+tokens. Users then log in once, and no application ever sees a
+password.</p>
+<h2 id="what-the-directory-must-hold">What the directory must hold</h2>
+<table>
+<thead>
+<tr>
+<th>For</th>
+<th>Object classes</th>
+<th>Key attributes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A person for applications</td>
+<td><code>inetOrgPerson</code></td>
+<td><code>uid</code>, <code>cn</code>, <code>sn</code>,
+<code>mail</code>, <code>userPassword</code></td>
+</tr>
+<tr>
+<td>A Unix account as well</td>
+<td>add <code>posixAccount</code> (and <code>shadowAccount</code> for
+password ageing)</td>
+<td><code>uidNumber</code>, <code>gidNumber</code>,
+<code>homeDirectory</code>, <code>loginShell</code></td>
+</tr>
+<tr>
+<td>A group for applications</td>
+<td><code>groupOfNames</code></td>
+<td><code>cn</code>, <code>member</code> (full DNs)</td>
+</tr>
+<tr>
+<td>A group for Unix</td>
+<td><code>posixGroup</code></td>
+<td><code>cn</code>, <code>gidNumber</code>, <code>memberUid</code>
+(login names)</td>
+</tr>
+<tr>
+<td>A service account</td>
+<td><code>simpleSecurityObject</code> with
+<code>organizationalRole</code> or <code>applicationProcess</code></td>
+<td><code>cn</code>, <code>userPassword</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>posixAccount</code> and <code>posixGroup</code> come from the
+<code>nis</code> schema (RFC 2307), or its successor
+<code>rfc2307bis</code>, which lets one group be both
+<code>groupOfNames</code> and <code>posixGroup</code>.</p>
+<h3 id="access-rules">Access rules</h3>
+<p>Each consumer gets its own service account and only what it
+needs:</p>
+<pre><code>to attrs=userPassword
+   by self write
+   by anonymous auth
+   by * none
+to dn.subtree=&quot;ou=people,dc=example,dc=org&quot;
+   by dn.exact=&quot;cn=svc-app,ou=services,dc=example,dc=org&quot; read
+   by self read
+   by * none</code></pre>
+<p><code>by anonymous auth</code> is what makes step 4 of search then
+bind work: the bind itself happens before the user is anyone. No service
+account should be able to read <code>userPassword</code>.</p>
+<h2 id="on-this-server">On this server</h2>
+<p>On this machine only applications use the directory: no operating
+system login does. <code>/etc/nsswitch.conf</code> reads
+<code>passwd: files systemd</code>, and there is no SSSD or nslcd, so
+Linux accounts stay local.</p>
+<table>
+<thead>
+<tr>
+<th>Who</th>
+<th>Connects as</th>
+<th>May</th>
+<th>Set in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GLPI</td>
+<td><code>cn=svc-glpi,ou=services,dc=example,dc=local</code></td>
+<td>read the whole tree, never passwords</td>
+<td><code>/etc/nixos/openldap.nix</code>, rule <code>{2}</code></td>
+</tr>
+<tr>
+<td>GLPI users</td>
+<td>their own DN, by search then bind</td>
+<td>read their own entry, change their own password</td>
+<td>rules <code>{1}</code> and <code>{2}</code></td>
+</tr>
+<tr>
+<td>Apache Directory Studio</td>
+<td><code>cn=admin,ou=services,dc=example,dc=local</code></td>
+<td>read and write the data tree, not cn=config</td>
+<td>rule <code>{0}</code></td>
+</tr>
+<tr>
+<td>The ldap app</td>
+<td>anonymous, plus pde&#39;s Unix identity over <code>ldapi:///</code></td>
+<td>read the root DSE and schema; read cn=config and cn=Monitor</td>
+<td>rules on those databases</td>
+</tr>
+<tr>
+<td>root</td>
+<td>its Unix identity over <code>ldapi:///</code> (SASL EXTERNAL)</td>
+<td>everything: it is the root DN</td>
+<td><code>olcRootDN</code></td>
+</tr>
+</tbody>
+</table>
+<p>GLPI decides who may log in by group: the memberOf overlay keeps
+<code>memberOf</code> on each user in step with <code>member</code> on
+<code>groupOfNames</code> groups, so GLPI&#39;s connection filter can ask
+for <code>memberOf=cn=glpi-users,...</code>. A staged module,
+<code>~/nixos-staging/glpi-ldapsync/glpi.nix</code>, adds a nightly
+<code>glpi-console ldap:synchronize_users --only-update-existing</code>
+that refreshes users already in GLPI; new users still arrive by logging
+in.</p>
+<p>slapd listens on 127.0.0.1 only, ports 389 and 636, so every consumer
+runs on this machine. A second computer would need slapd to listen on a
+network address first, with TLS.</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<table>
+<thead>
+<tr>
+<th>Pitfall</th>
+<th>What goes wrong</th>
+<th>Avoid it by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plain ldap:// across a network</td>
+<td>the bind sends the password in clear</td>
+<td>ldaps:// or StartTLS everywhere a password travels</td>
+</tr>
+<tr>
+<td>One shared admin bind for every application</td>
+<td>a leak in one exposes all; no audit trail</td>
+<td>one read-only service account per consumer</td>
+</tr>
+<tr>
+<td>An empty password</td>
+<td>many servers treat a bind with a DN and no password as anonymous,
+and report success</td>
+<td>applications must refuse empty passwords before binding</td>
+</tr>
+<tr>
+<td>Direct bind with a DN template</td>
+<td>users outside the template&#39;s branch cannot log in</td>
+<td>search then bind</td>
+</tr>
+<tr>
+<td>Duplicate <code>uidNumber</code></td>
+<td>two users own the same files</td>
+<td>allocate numbers centrally</td>
+</tr>
+<tr>
+<td>Server down, no cache</td>
+<td>nobody can log in, including admins</td>
+<td>SSSD&#39;s credential cache; keep a local admin account</td>
+</tr>
+<tr>
+<td>Deleted user still in a group</td>
+<td><code>member</code> points at nothing; logins by group misjudge</td>
+<td>the refint overlay, which removes the dangling DN</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://www.openldap.org/doc/admin26/access-control.html">OpenLDAP
+Admin Guide: access control</a></li>
+<li><a href="https://sssd.io/docs/">SSSD documentation: LDAP
+provider</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc2307">RFC 2307: using
+LDAP as a network information service</a></li>
+<li>This machine: <code>/etc/nixos/openldap.nix</code>,
+<code>/etc/nsswitch.conf</code>,
+<code>~/nixos-staging/glpi-ldapsync/glpi.nix</code></li>
+</ul>
+</body>
+</html>

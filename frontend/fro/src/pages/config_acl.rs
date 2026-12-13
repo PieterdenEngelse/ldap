@@ -11,18 +11,18 @@ use dioxus_router::Link;
 
 /// One by clause: who, level, what happens after.
 #[derive(Clone, PartialEq, Debug)]
-struct By {
-    who: String,
-    level: String,
-    control: String,
+pub(super) struct By {
+    pub(super) who: String,
+    pub(super) level: String,
+    pub(super) control: String,
 }
 
 #[derive(Clone, PartialEq, Debug)]
-struct Rule {
-    n: String,
-    what: String,
-    bys: Vec<By>,
-    raw: String,
+pub(super) struct Rule {
+    pub(super) n: String,
+    pub(super) what: String,
+    pub(super) bys: Vec<By>,
+    pub(super) raw: String,
 }
 
 /// Words of a rule, keeping "quoted values" whole.
@@ -97,7 +97,7 @@ fn parse(raw: &str) -> Rule {
 }
 
 /// A who in words, with the identities this server uses named.
-fn who_words(who: &str) -> String {
+pub(super) fn who_words(who: &str) -> String {
     let unq = |v: &str| v.trim_matches('"').to_string();
     match who {
         "*" => "everyone".into(),
@@ -141,7 +141,7 @@ fn who_words(who: &str) -> String {
     }
 }
 
-fn what_words(what: &str) -> String {
+pub(super) fn what_words(what: &str) -> String {
     if what == "*" || what.is_empty() {
         return "every entry and attribute".into();
     }
@@ -165,7 +165,7 @@ fn what_words(what: &str) -> String {
         .join(", ")
 }
 
-fn control_words(c: &str) -> &'static str {
+pub(super) fn control_words(c: &str) -> &'static str {
     match c {
         "break" => "go on to the next rule",
         "continue" => "go on to the next by",
@@ -174,7 +174,7 @@ fn control_words(c: &str) -> &'static str {
 }
 
 /// Databases with their rules, in cn=config order.
-fn databases(t: &AdminTree) -> Vec<(String, Option<String>, Vec<Rule>)> {
+pub(super) fn databases(t: &AdminTree) -> Vec<(String, Option<String>, Vec<Rule>)> {
     let mut out = vec![];
     for e in &t.entries {
         let dn = e.dn();

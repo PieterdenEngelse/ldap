@@ -9,7 +9,7 @@
 //! page (`/api/object-classes`).
 use crate::api::{self, ObjectClass, SchemaSources};
 use crate::app::Route;
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 use std::collections::{HashMap, HashSet};
@@ -542,7 +542,7 @@ fn ClassCard(class: ObjectClass) -> Element {
                     }
                 }
                 if let Some(d) = c.desc.clone() {
-                    p { class: "text-xs text-base-content/80", "{d}" }
+                    p { class: "text-sm text-base-content/80", "{d}" }
                 }
                 if !c.must.is_empty() {
                     AttrRow { label: "MUST", attrs: c.must.clone(), strong: true }
@@ -551,7 +551,7 @@ fn ClassCard(class: ObjectClass) -> Element {
                     AttrRow { label: "MAY", attrs: c.may.clone(), strong: false }
                 }
                 if c.must.is_empty() && c.may.is_empty() {
-                    p { class: "text-xs text-base-content/60", "No attributes of its own." }
+                    p { class: NOTE_CLASS, "No attributes of its own." }
                 }
                 if !c.raw.is_empty() {
                     div { class: "text-xs",

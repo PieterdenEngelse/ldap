@@ -5,7 +5,7 @@
 use super::tile::{Tile, H4, PRE};
 use crate::api::{self, AdminEntry, AdminTree};
 use crate::app::Route;
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, INFO_PARA_CLASS, LABEL_CLASS};
 use dioxus::prelude::*;
 
 /// What goes in a database section: setting, what it is for.
@@ -206,7 +206,7 @@ pub(super) fn DatabaseSections(tree: AdminTree) -> Element {
                                 }
                             }
                             if !overlays.is_empty() {
-                                p { class: "mt-2 text-xs text-base-content/60",
+                                p { class: "mt-2 {LABEL_CLASS} text-base-content/60",
                                     "Overlays: "
                                     {overlays.iter().filter_map(|o| o.first("olcOverlay")).collect::<Vec<_>>().join(", ")}
                                 }

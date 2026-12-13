@@ -52,9 +52,25 @@ fmt:
     cargo fmt --all
 
 # Fast checks.
-gate:
+gate: check-fonts
     cargo fmt --all -- --check
     cargo test
+
+# Font floors: nothing under 12px, and no sentence at 12px. A paragraph set to
+# text-xs without font-mono is a sentence at the floor - use NOTE_CLASS (14px),
+# or LABEL_CLASS for a genuine one-line label. Catches a class on the p's own
+# line; a class split onto the next line is not seen.
+check-fonts:
+    #!/usr/bin/env bash
+    set -u
+    bad=$(grep -rnE 'text-\[([0-9]|1[01])(\.[0-9]+)?px\]' frontend/fro/src --include='*.rs' || true)
+    small=$(grep -rnE '\bp \{ class: "[^"]*\btext-xs\b' frontend/fro/src --include='*.rs' | grep -v 'font-mono' || true)
+    if [ -n "$bad$small" ]; then
+        [ -n "$bad" ] && printf 'Under 12px:\n%s\n' "$bad"
+        [ -n "$small" ] && printf 'Sentence at 12px (use NOTE_CLASS or LABEL_CLASS):\n%s\n' "$small"
+        exit 1
+    fi
+    echo "fonts ok"
 
 # The above plus clippy. The frontend needs its own line: default-members is
 # the backend and the frontend is wasm, so a root clippy never compiles it.
@@ -136,3 +152,9 @@ install-service:
 clean:
     cargo clean
     rm -rf frontend/fro/dist
+
+# The docs/*.md the app serves as pages, rebuilt as standalone HTML into the
+# frontend's assets (images embedded, light and dark from docs/doc-style.html).
+# Edit the markdown, then run this; never edit the HTML.
+docs-html:
+    cd docs && nix shell nixpkgs#pandoc --command pandoc connecting-to-ldap.md -f gfm -t html5 -s --embed-resources --metadata title="Connecting to LDAP" -H doc-style.html -o ../frontend/fro/assets/docs/connecting-to-ldap.html

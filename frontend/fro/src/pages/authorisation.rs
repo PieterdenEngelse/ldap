@@ -359,3 +359,142 @@ fn RuleLink(i: usize) -> Element {
         }
     }
 }
+
+/// The Authorisation page's Rules tile: the olcAccess rules this server
+/// applies now, read live from cn=config, with how to test and change one.
+/// The rule parser is shared with Config's ACL tile; the tile is this
+/// page's own.
+#[component]
+pub(super) fn RulesTile() -> Element {
+    use super::config_acl::{control_words, databases, what_words, who_words};
+    use super::tile::{Tile, H4, PRE};
+
+    let cfg = use_resource(api::admin_config);
+    let state = cfg.read().clone();
+    let tree = match &state {
+        Some(Ok(t)) if !t.entries.is_empty() => Some(t.clone()),
+        _ => None,
+    };
+    // Databases with a suffix hold data; config and monitor are listed too,
+    // since their rules decide who may read and change the server itself.
+    let dbs: Vec<_> = tree
+        .as_ref()
+        .map(databases)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(name, _, _)| !name.ends_with("frontend"))
+        .collect();
+    let data_suffix = dbs.iter().find_map(|(_, s, _)| s.clone());
+    let summary = match (&state, dbs.is_empty()) {
+        (None, _) => "Reading the access rules from the server...".to_string(),
+        (_, true) => "The access rules could not be read: they come from cn=config through the admin connection.".to_string(),
+        (_, false) => {
+            let parts: Vec<String> = dbs
+                .iter()
+                .map(|(n, s, r)| {
+                    let label = s.clone().unwrap_or_else(|| n.rsplit('}').next().unwrap_or(n).to_string());
+                    format!("{} on {label}", r.len())
+                })
+                .collect();
+            format!(
+                "{} - tried top to bottom, the first match decides.",
+                parts.join(", ")
+            )
+        }
+    };
+    let suffix = data_suffix.unwrap_or_else(|| "dc=example,dc=org".into());
+
+    rsx! {
+            Tile { title: "Rules", to: Route::AuthorisationSub { sub: "rules".into() }, summary, wide: true,
+                div { class: "gap-x-8 lg:columns-3 [&_h4]:break-after-avoid [&_pre]:break-inside-avoid [&_p]:break-inside-avoid",
+                    h4 { class: H4, "What a rule is" }
+                    p { class: "text-sm leading-relaxed text-base-content/80",
+                        "Each database has its own list of olcAccess values. A rule reads to what, then one or more by who level:"
+                    }
+                    pre { class: PRE, "{{1}}to attrs=userPassword\n   by self write\n   by anonymous auth\n   by * none" }
+                    p { class: INFO_PARA_CLASS,
+                        "The {{1}} is its place in the list. For each entry and attribute a request touches, slapd uses the first rule whose to matches, and in it the first by that matches the requester. A by may end in break (try the next rule) or continue (try the next by); without one, the walk stops. Nothing matched means none."
+                    }
+                    p { class: INFO_PARA_CLASS,
+                        "Order is the whole design: a broad rule above a narrow one hides it. Put the specific rules - passwords, one subtree - before the general to *."
+                    }
+
+                    h4 { class: H4, "On this server" }
+                    if tree.is_none() {
+                        p { class: "mt-1 text-sm text-warning",
+                            "cn=config could not be read through the admin connection (LDAP_APP_ADMIN_URL), so the live rules cannot be shown."
+                        }
+                    }
+                    for (name , sfx , rules) in dbs {
+                        div { key: "{name}", class: "mt-2 break-inside-avoid",
+                            div { class: "text-sm font-medium",
+                                "olcDatabase={name}"
+                                if let Some(s) = sfx.clone() {
+                                    span { class: "font-normal text-base-content/60", " - {s}" }
+                                }
+                            }
+                            if rules.is_empty() {
+                                p { class: "text-sm text-warning",
+                                    "No rules: the built-in default applies - anyone may read, only the root identity may write."
+                                }
+                            }
+                            for rule in rules {
+                                div { key: "{rule.raw}", class: "mt-1 text-xs",
+                                    span { class: "font-mono font-semibold", "{{{rule.n}}} " }
+                                    span { "{what_words(&rule.what)}: " }
+                                    span { class: "text-base-content/80",
+                                        {
+                                            let mut parts: Vec<String> = rule
+                                                .bys
+                                                .iter()
+                                                .map(|b| {
+                                                    let who = who_words(&b.who);
+                                                    match (b.level.is_empty(), b.control.is_empty()) {
+                                                        (true, false) => format!("{who}: {}", control_words(&b.control)),
+                                                        (false, false) => format!("{who} {}, then {}", b.level, control_words(&b.control)),
+                                                        _ => format!("{who} {}", b.level),
+                                                    }
+                                                })
+                                                .collect();
+                                            if rule.bys.last().is_none_or(|b| b.who != "*") {
+                                                parts.push("anyone else none".into());
+                                            }
+                                            parts.join("; ")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    p { class: INFO_PARA_CLASS,
+                        "A database's olcRootDN is not in its list: it passes every rule. "
+                        Link { class: "link link-primary", to: Route::ConfigTopic { topic: "acl".into() }, "Config's ACL page: each rule clause by clause" }
+                        "."
+                    }
+
+                    div { class: "mt-4 break-inside-avoid",
+    h4 { class: H4, "Test a rule" }
+                    p { class: "text-sm leading-relaxed text-base-content/80",
+                        "slapacl asks the rules directly, without a running request: who, which entry, which attribute and level. It reads the configuration files, so it runs as root on the server."
+                    }
+                    pre { class: PRE, "sudo slapacl -F <slapd.d> \\\n  -D uid=jdoe,ou=people,{suffix} \\\n  -b uid=jdoe,ou=people,{suffix} \\\n  userPassword/write" }
+                    p { class: INFO_PARA_CLASS,
+                        "It answers ALLOWED or DENIED for each attribute; with -d acl it also prints which rule and which by decided."
+                    }
+    }
+                    div { class: "mt-4 break-inside-avoid",
+    h4 { class: H4, "Change a rule" }
+                    p { class: "text-sm leading-relaxed text-base-content/80",
+                        "Rules are values of olcAccess on the database's entry in cn=config, changed live with ldapmodify as root. The {{n}} picks the place: adding {{1}} pushes the old {{1}} and those after it down one."
+                    }
+                    pre { class: PRE, "dn: olcDatabase={{1}}mdb,cn=config\nchangetype: modify\nadd: olcAccess\nolcAccess: {{1}}to dn.subtree=\"ou=people,{suffix}\"\n  attrs=mail by users read by * break" }
+                    pre { class: PRE, "sudo ldapmodify -Y EXTERNAL -H ldapi:/// -f rule.ldif" }
+                    p { class: INFO_PARA_CLASS,
+                        "delete: olcAccess with olcAccess: {{2}} removes the third rule. Where the configuration is generated - NixOS writes slapd.d from services.openldap.settings at every start - change the source and rebuild instead, or the change is lost at the next restart."
+                    }
+    }
+                                }
+                WhereToFind { topic: "olcaccess" }
+            }
+        }
+}

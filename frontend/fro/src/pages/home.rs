@@ -72,7 +72,46 @@ pub fn Home() -> Element {
                     Link { class: "card-title link link-primary", to: Route::HomeTopic { topic: "healthcheck".into() }, "Directory healthcheck" }
                     InfoButton {
                         title: "Directory healthcheck",
+                        wide: true,
                         body: "Whether the app can reach the directory server, checked each time this page opens.",
+                        div { class: "mt-4 lg:columns-2 lg:gap-8",
+                            HowStep { n: 1, head: "The request",
+                                "Opening this page starts one request from the browser to the app's backend: GET /api/health (axum, on LDAP_APP_LISTEN). Nothing is cached and nothing polls in between - every page open is a fresh check, and a reload is a new one."
+                            }
+                            HowStep { n: 2, head: "The connection",
+                                "The backend opens a new connection with ldap3 to LDAP_APP_URL (default ldap://127.0.0.1:389) - never a pooled one, so a server restarted a second ago is seen as it is now. ldap:// is plain TCP; with LDAP_APP_STARTTLS=1 the first message is the StartTLS extended request (OID 1.3.6.1.4.1.1466.20037), and a server that refuses it fails the check. ldaps:// does the TLS handshake before any LDAP, usually on port 636. ldapi:// is the server's Unix socket: no network, no TLS."
+                            }
+                            HowStep { n: 3, head: "The certificate",
+                                "TLS is rustls. The server's chain must end at a CA in the system's trust store or in LDAP_APP_CA_FILE (read once at startup; an unreadable file stops the app), and its certificate must name the host in the URL. LDAP_APP_TLS_NO_VERIFY=1 skips both checks - the connection is still encrypted, but to whoever answers."
+                            }
+                            HowStep { n: 4, head: "No login",
+                                "No Bind request is sent. LDAPv3 (RFC 4511) lets a client send operations without one; the server then treats the connection as anonymous. So the check needs no account and no password, and works the same whatever the access rules say about data."
+                            }
+                            HowStep { n: 5, head: "The search",
+                                "One search request: base \"\" (the root DSE, RFC 4512 - the entry with the empty name, which describes the server itself), scope base, filter (objectClass=*), one attribute: namingContexts. The server must end with result code 0 (success); any other code fails the check with the server's own diagnostic text."
+                            }
+                            HowStep { n: 6, head: "The answer",
+                                "An Unbind request closes the connection. The backend answers 200 with the naming contexts, or 502 Bad Gateway with the error chain - which step failed (connecting to <url>, reading the root DSE) and the cause beneath it. The page keeps three states apart: Checking…, backend unreachable (no JSON came back) and a directory error (the 502)."
+                            }
+                            HowStep { n: 7, head: "Timeouts",
+                                "The app sets none. A closed port fails at once (connection refused). A host that drops packets waits for the kernel's TCP connect retries - about two minutes on Linux defaults. A server that accepts the connection but never replies leaves the page at Checking…"
+                            }
+                            div { class: "break-inside-avoid",
+                                h4 { class: "mt-3 text-sm font-semibold", "By hand" }
+                                pre { class: "mt-1 overflow-x-auto rounded bg-base-200 px-2 py-1 font-mono text-xs",
+                                    "ldapsearch -x -H <url> -s base -b \"\" '(objectClass=*)' namingContexts"
+                                }
+                                p { class: "mt-1 text-sm leading-relaxed text-base-content/80",
+                                    "Add -ZZ for StartTLS. -x means simple authentication; with no -D it binds anonymously first - one message more than the app sends, the same result."
+                                }
+                            }
+                            div { class: "break-inside-avoid",
+                                h4 { class: "mt-3 text-sm font-semibold", "What it does not prove" }
+                                p { class: "mt-1 text-sm leading-relaxed text-base-content/80",
+                                    "That a login works, that writes are accepted, that replication is current, or that the trees hold any data. Only that a server at the address speaks LDAP and answers an anonymous read."
+                                }
+                            }
+                        }
                         p { class: INFO_PARA_CLASS,
                             span { class: "font-medium text-success", "answers" }
                             " means the server at that address replied. If it cannot be reached, the error shows here in red instead - never an empty list."
@@ -108,6 +147,7 @@ pub fn Home() -> Element {
             }
         }
             SystemdTile { health }
+            super::connecting::ConnectingTile {}
         }
     }
 }
@@ -320,6 +360,17 @@ fn SystemdTile(health: Resource<Result<api::Health, String>>) -> Element {
                     }
                 }
             }
+        }
+    }
+}
+
+/// One numbered step of how the healthcheck works.
+#[component]
+fn HowStep(n: u8, head: &'static str, children: Element) -> Element {
+    rsx! {
+        div { class: "break-inside-avoid",
+            h4 { class: "mt-3 text-sm font-semibold first:mt-0", "{n}. {head}" }
+            p { class: "mt-1 text-sm leading-relaxed text-base-content/80", {children} }
         }
     }
 }

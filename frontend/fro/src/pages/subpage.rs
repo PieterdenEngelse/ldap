@@ -2,17 +2,25 @@
 //! exists yet: a way back, the title and a line on the subject. Each is a
 //! place for tiles on that subject; the tile's modal keeps its full text.
 use crate::app::Route;
+use crate::components::InfoButton;
 use dioxus::prelude::*;
 use dioxus_router::Link;
 
 /// Section, topic: parent label, title, one line on the subject.
-const PAGES: [(&str, &str, &str, &str, &str); 14] = [
+const PAGES: [(&str, &str, &str, &str, &str); 16] = [
     (
         "authentication",
         "sasl",
         "Authentication",
         "SASL",
         "Logins by named mechanism: how they work, what this server offers, how to set one up.",
+    ),
+    (
+        "authorisation",
+        "rules",
+        "Authorisation",
+        "Rules",
+        "The access rules this server applies, database by database: who may do what, and in which order they are tried.",
     ),
     (
         "authentication",
@@ -72,6 +80,13 @@ const PAGES: [(&str, &str, &str, &str, &str); 14] = [
     ),
     (
         "home",
+        "connecting",
+        "Home",
+        "Connecting",
+        "How operating systems and applications reach the directory, and what each needs from it.",
+    ),
+    (
+        "home",
         "systemd",
         "Home",
         "systemd",
@@ -113,6 +128,9 @@ fn parent(section: &str) -> Route {
         "authentication" => Route::SecurityTopic {
             topic: "authentication".into(),
         },
+        "authorisation" => Route::SecurityTopic {
+            topic: "authorisation".into(),
+        },
         "distributed" => Route::DistributedDirectories {},
         "plugins" => Route::Plugins {},
         "home" => Route::Home {},
@@ -137,7 +155,20 @@ fn SubPage(section: &'static str, topic: String) -> Element {
             span { class: "text-base-content/50", "/" }
             h1 { class: "text-2xl font-semibold", "{title}" }
         }
-        p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
+        if section == "authentication" && topic == "sasl" {
+            // The intro's three subjects open the SASL tile's own sections.
+            p { class: "mb-4 text-sm text-base-content/80",
+                "Logins by named mechanism: "
+                InfoButton { title: "How a SASL login works", label: "how they work", super::auth_sasl::SaslHow {} }
+                ", "
+                InfoButton { title: "What this server offers", label: "what this server offers", super::auth_sasl::SaslServer {} }
+                ", "
+                InfoButton { title: "How to set one up", label: "how to set one up", super::auth_sasl::SaslSetup {} }
+                "."
+            }
+        } else {
+            p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
+        }
     }
 }
 
@@ -145,6 +176,12 @@ fn SubPage(section: &'static str, topic: String) -> Element {
 #[component]
 pub fn AuthenticationSub(sub: String) -> Element {
     rsx! { SubPage { section: "authentication", topic: sub } }
+}
+
+/// /security/authorisation/:sub
+#[component]
+pub fn AuthorisationSub(sub: String) -> Element {
+    rsx! { SubPage { section: "authorisation", topic: sub } }
 }
 
 /// /concept/distributed-directories/:topic

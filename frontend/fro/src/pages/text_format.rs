@@ -1072,7 +1072,7 @@ fn OidTile() -> Element {
                                     }
                                 }
                                 if let Err(e) = &loaded {
-                                    if !e.is_empty() { p { class: "mt-1 text-xs text-error", "Could not read the schema: {e}" } }
+                                    if !e.is_empty() { p { class: "mt-1 text-sm text-error", "Could not read the schema: {e}" } }
                                 }
                                 p { class: INFO_PARA_CLASS,
                                     "Schemas from elsewhere, such as Samba's under 1.3.6.1.4.1.7165, load the same way. Until its file is loaded, an entry cannot use its classes. A schema file may also name an arc once and build on it - dyngroup writes NetscapeLDAPobjectClass:33 for 2.16.840.1.113730.3.2.33 - which is what olcObjectIdentifier is for."
@@ -1169,7 +1169,7 @@ fn OidTile() -> Element {
                                     }
                                 }
                                 if let Err(e) = &offered {
-                                    if !e.is_empty() { p { class: "mt-1 text-xs text-error", "Could not read the root DSE: {e}" } }
+                                    if !e.is_empty() { p { class: "mt-1 text-sm text-error", "Could not read the root DSE: {e}" } }
                                 }
                             }
                         }

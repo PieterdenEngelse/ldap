@@ -3,10 +3,10 @@
 //! prepared from the edit. The settings come from the dictionary below - what
 //! OpenLDAP offers - not from what one server happens to set.
 use super::change::{ldif_add, ldif_modify, nix_assign, nix_entry, ApplyNote, Prepared};
-use super::tile::PRE;
+use super::tile::{H4, PRE};
 use crate::api::{self, AdminInfo, AdminTree};
 use crate::app::Route;
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS, LABEL_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 
@@ -449,9 +449,95 @@ fn in_force(attr: &str, dn: &str, config: &AdminTree, monitor: &AdminTree) -> Op
     }
 }
 
+/// A topic's settings in groups, (topic, what the group covers, its
+/// attributes): links on top of the page that show one group's tiles.
+/// A topic without an entry shows all its settings, ungrouped.
+const GROUPS: &[(&str, &str, &[&str])] = &[
+    (
+        "security",
+        "Who may connect, and how",
+        &[
+            "olcSecurity",
+            "olcRequires",
+            "olcDisallows",
+            "olcAllows",
+            "olcLocalSSF",
+        ],
+    ),
+    (
+        "security",
+        "Encryption strength",
+        &["olcTLSProtocolMin", "olcTLSCipherSuite"],
+    ),
+    (
+        "security",
+        "Passwords and the root account",
+        &["olcPasswordHash", "olcRootDN"],
+    ),
+    (
+        "security",
+        "SASL logins",
+        &["olcSaslSecProps", "olcAuthzPolicy"],
+    ),
+    (
+        "security",
+        "Limits against abuse",
+        &["olcIdleTimeout", "olcSizeLimit", "olcTimeLimit"],
+    ),
+    (
+        "security",
+        "TLS certificates and keys",
+        &[
+            "olcTLSCertificateFile",
+            "olcTLSCertificateKeyFile",
+            "olcTLSCACertificateFile",
+            "olcTLSVerifyClient",
+            "olcTLSCRLCheck",
+        ],
+    ),
+];
+
+/// The group links: the one shown is plain text, the others are links.
+#[component]
+fn GroupLinks(slug: &'static str, total: usize, shown: Signal<Option<usize>>) -> Element {
+    let mut shown = shown;
+    let groups: Vec<(usize, &str, usize)> = GROUPS
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| g.0 == slug)
+        .map(|(i, g)| (i, g.1, g.2.len()))
+        .collect();
+    if groups.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        nav { class: "mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm",
+            if shown().is_none() {
+                span { class: "font-semibold", "All {total} settings" }
+            } else {
+                button { class: "link link-primary", onclick: move |_| shown.set(None), "All {total} settings" }
+            }
+            for (i , label , n) in groups {
+                if shown() == Some(i) {
+                    span { key: "{i}", class: "font-semibold", "{label} ({n})" }
+                } else {
+                    button { key: "{i}", class: "link link-primary", onclick: move |_| shown.set(Some(i)), "{label} ({n})" }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 pub fn ConfigTopic(topic: String) -> Element {
     let tree = use_resource(api::admin_config);
+    // Which of the topic's groups is shown; None for all.
+    let mut shown = use_signal(|| None::<usize>);
+    let topic_now = topic.clone();
+    use_effect(use_reactive!(|topic_now| {
+        let _ = topic_now;
+        shown.set(None);
+    }));
     // cn=Monitor reports some values slapd is running with, defaults
     // included - the only way to read a default from the server.
     let monitor = use_resource(api::admin_monitor);
@@ -476,6 +562,7 @@ pub fn ConfigTopic(topic: String) -> Element {
         }
         p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
         AdminState { admin: t.admin.clone(), what: "cn=config" }
+        GroupLinks { slug, total: SETTINGS.iter().filter(|d| d.topic == slug).count(), shown }
         div { class: "flex flex-wrap items-start gap-4",
             match slug {
                 "nixos" => rsx! { NixosTiles { tree: t.clone() } },
@@ -487,7 +574,12 @@ pub fn ConfigTopic(topic: String) -> Element {
                 "database-section" => rsx! { super::config_dbsection::DatabaseSections { tree: t.clone() } },
                 _ => rsx! {},
             }
-            for (i , def) in SETTINGS.iter().enumerate().filter(|(_, d)| d.topic == slug) {
+            for (i , def) in SETTINGS
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.topic == slug)
+                .filter(|(_, d)| shown().is_none_or(|g| GROUPS[g].2.contains(&d.attr)))
+            {
                 for (dn , read) in targets(def.place, &t) {
                     SettingTile {
                         key: "{i}-{dn}",
@@ -511,9 +603,16 @@ pub fn ConfigTopic(topic: String) -> Element {
 #[component]
 pub(super) fn AdminState(admin: AdminInfo, what: &'static str) -> Element {
     if admin.configured && admin.error.is_none() {
+        let identity = admin.identity.clone().unwrap_or_default();
+        let url = admin.url.clone().unwrap_or_default();
         return rsx! {
-            p { class: "mb-4 text-xs text-base-content/60",
-                "Current values read from {what} as {admin.identity.clone().unwrap_or_default()}, over {admin.url.clone().unwrap_or_default()}."
+            div { class: "mb-4 flex items-center gap-2",
+                p { class: NOTE_CLASS,
+                    "Current values read from {what} as {identity}, over {url}."
+                }
+                InfoButton { title: "The app's admin connection", wide: true,
+                    AdminConnection { identity, url, what }
+                }
             }
         };
     }
@@ -536,6 +635,93 @@ pub(super) fn AdminState(admin: AdminInfo, what: &'static str) -> Element {
         div { class: "mb-4 max-w-3xl rounded-box border border-warning/50 p-3 text-sm",
             div { class: "font-medium text-warning", "{head}" }
             div { class: "mt-1 text-base-content/80", "{body}" }
+        }
+    }
+}
+
+/// The admin connection explained from what the backend reports, so it reads
+/// right for any server: a peercred identity is taken apart, a bind DN is not.
+#[component]
+fn AdminConnection(identity: String, url: String, what: &'static str) -> Element {
+    // gidNumber=G+uidNumber=U,cn=peercred,cn=external,cn=auth
+    let peercred = identity.ends_with("cn=peercred,cn=external,cn=auth");
+    let num = |key: &str| {
+        identity
+            .split([',', '+'])
+            .find_map(|p| p.strip_prefix(key))
+            .unwrap_or("?")
+            .to_string()
+    };
+    let (uid, gid) = (num("uidNumber="), num("gidNumber="));
+    let address = if url.starts_with("ldapi:") {
+        "the server's Unix socket: no network, so the app runs on the same machine as slapd"
+    } else if url.starts_with("ldaps:") {
+        "the network, encrypted with TLS from the first byte"
+    } else {
+        "the network; encrypted only if StartTLS is used"
+    };
+    rsx! {
+        div { class: "lg:columns-2 lg:gap-8",
+            div { class: "break-inside-avoid",
+                p { class: "text-sm leading-relaxed text-base-content/80",
+                    "The backend opens its own connection to the server, apart from your browser, to read {what}. It only reads: a change made on these pages is prepared as LDIF for you to apply."
+                }
+                table { class: "table table-xs mt-3",
+                    tbody {
+                        tr {
+                            td { class: "align-top whitespace-nowrap text-base-content/60", "Address" }
+                            td { span { class: "font-mono", "{url}" } " - {address}" }
+                        }
+                        tr {
+                            td { class: "align-top whitespace-nowrap text-base-content/60", "Identity" }
+                            td { span { class: "font-mono break-all", "{identity}" } " - as the server reports it (the Who am I? operation)" }
+                        }
+                    }
+                }
+            }
+            if peercred {
+                div { class: "break-inside-avoid",
+                    h4 { class: "{H4}", "Reading the identity" }
+                    p { class: INFO_PARA_CLASS,
+                        "No bind DN is set, so the app logs in with SASL EXTERNAL and sends no password. The kernel tells slapd which Unix user opened the socket, and slapd writes that down as a DN:"
+                    }
+                    ul { class: "mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed text-base-content/80",
+                        li { span { class: "font-mono", "uidNumber={uid}" } " - the user the backend runs as" }
+                        li { span { class: "font-mono", "gidNumber={gid}" } " - that user's primary group" }
+                        li { span { class: "font-mono", "cn=peercred,cn=external,cn=auth" } " - the fixed tail slapd gives every login over the socket" }
+                    }
+                    p { class: INFO_PARA_CLASS,
+                        "It is not an entry: nothing under cn=auth exists in the directory. The access rules on {what} name this DN (or map it with olcAuthzRegexp) to let it read. The same program run as another user gets another DN, and is refused."
+                    }
+                }
+            } else {
+                div { class: "break-inside-avoid",
+                    h4 { class: "{H4}", "Reading the identity" }
+                    p { class: INFO_PARA_CLASS,
+                        "An entry in the directory: the app binds as LDAP_APP_ADMIN_BIND_DN with LDAP_APP_ADMIN_PASSWORD. The access rules on {what} must let this entry read."
+                    }
+                }
+            }
+            if what == "cn=config" {
+                div { class: "break-inside-avoid",
+                    h4 { class: "{H4}", "Why most values say not set" }
+                    p { class: INFO_PARA_CLASS,
+                        "cn=config stores only what someone set. A setting left alone is not written there with its default: the attribute is absent, slapd uses its built-in value, and the tile shows \"not set - default …\". Most servers set a handful - certificates, log level, a few limits - and leave the rest. On a NixOS-managed server cn=config holds exactly what services.openldap.settings declares, rebuilt at every start."
+                    }
+                    p { class: INFO_PARA_CLASS,
+                        "It is not a failed read: when cn=config cannot be read at all, a warning replaces this line. The one catch is the access rules - if they hide single attributes from this identity, those look not set too."
+                    }
+                }
+            }
+            div { class: "break-inside-avoid",
+                h4 { class: "{H4}", "Where it is set" }
+                p { class: INFO_PARA_CLASS,
+                    "In the backend's environment, not in slapd: LDAP_APP_ADMIN_URL for the address, LDAP_APP_ADMIN_BIND_DN and LDAP_APP_ADMIN_PASSWORD for a bind. Unset bind DN means SASL EXTERNAL. Restart the backend after a change."
+                }
+            }
+        }
+        if url.starts_with("ldapi:") {
+            WhereToFind { topic: "socket" }
         }
     }
 }
@@ -597,7 +783,7 @@ fn SettingTile(
                 }
                 p { class: "text-sm text-base-content/80", "{def.what}" }
                 p { class: "break-all font-mono text-xs text-base-content/50", "{dn}" }
-                p { class: "text-xs",
+                p { class: LABEL_CLASS,
                     span { class: "text-base-content/60", "Now: " }
                     span { class: "font-mono", "{shown}" }
                 }
@@ -694,7 +880,7 @@ fn AddOverlay(nixos: Option<String>, looks_nixos: bool) -> Element {
                         let dn = format!("olcOverlay={{9}}{name},olcDatabase={{1}}mdb,cn=config");
                         let attrs = [("objectClass", "olcOverlayConfig".to_string()), ("objectClass", class.to_string()), ("olcOverlay", format!("{{9}}{name}"))];
                         rsx! {
-                            p { class: "mt-2 text-xs text-base-content/60",
+                            p { class: "mt-2 {NOTE_CLASS}",
                                 "{{9}} puts it last in the stack and olcDatabase={{1}}mdb is the usual data database: adjust both to the server."
                             }
                             Prepared {
@@ -728,7 +914,7 @@ fn NixosTiles(tree: AdminTree) -> Element {
                     InfoButton { title: "LDAP_APP_NIXOS_CONFIG",
                         body: "A setting of this app, not of slapd: the path of the NixOS file that declares services.openldap. Set it in the backend's environment (~/.config/ldap/env) when the server is NixOS-managed, then restart the backend. Every prepared change then also shows its NixOS form and the rebuild command.\n\nWhy it matters: NixOS rebuilds cn=config read-only from that file at every start, so a change made with ldapmodify does not last. The app only names the file - it never writes it." }
                 }
-                p { class: "text-xs",
+                p { class: LABEL_CLASS,
                     span { class: "text-base-content/60", "Now: " }
                     span { class: "font-mono", {tree.nixos_config.clone().unwrap_or_else(|| "not set".into())} }
                 }
@@ -741,7 +927,7 @@ fn NixosTiles(tree: AdminTree) -> Element {
                     InfoButton { title: "Detecting NixOS",
                         body: "When cn=config can be read, the app looks for values naming files in /nix/store - the module path, certificates, schema files. Such paths only exist on NixOS, so a server that has them is almost surely configured by a NixOS module. If LDAP_APP_NIXOS_CONFIG is not set on such a server, every prepared change carries a warning that ldapmodify alone will not last." }
                 }
-                p { class: "text-xs",
+                p { class: LABEL_CLASS,
                     span { class: "text-base-content/60", "Now: " }
                     span { class: "font-mono", "{detected}" }
                 }
@@ -788,14 +974,14 @@ fn ListenerTiles(nixos: Option<String>) -> Element {
                         body: "Where slapd accepts connections is not in cn=config: it is slapd's -h option, a list of URLs given when it starts - ldap:/// for every address on port 389, ldap://127.0.0.1/ for this machine only, ldaps:/// for TLS on 636, ldapi:/// for the local socket. So it cannot be changed with ldapmodify.\n\nWhere -h is set depends on the system: SLAPD_SERVICES in /etc/default/slapd on Debian and Ubuntu, SLAPD_URLS in /etc/sysconfig/slapd on Red Hat, services.openldap.urlList on NixOS. A change takes effect when slapd restarts. Before listening beyond 127.0.0.1, require TLS for binds (olcSecurity) and decide on anonymous reading." }
                 }
                 if urls.is_empty() {
-                    p { class: "text-xs text-base-content/60", "The live list comes from cn=Monitor, which the admin identity cannot read." }
+                    p { class: NOTE_CLASS, "The live list comes from cn=Monitor, which the admin identity cannot read." }
                 } else {
                     for u in urls.iter() {
                         p { key: "{u}", class: "font-mono text-xs", "{u}" }
                     }
                 }
                 if let Some(n) = nix {
-                    p { class: "mt-2 text-xs text-base-content/70", "On NixOS the list is urlList; edit it, then sudo nixos-rebuild switch:" }
+                    p { class: "mt-2 {NOTE_CLASS}", "On NixOS the list is urlList; edit it, then sudo nixos-rebuild switch:" }
                     pre { class: PRE, "{n}" }
                 }
             }
@@ -837,7 +1023,7 @@ fn SchemaTiles(tree: AdminTree) -> Element {
                         body: "Each schema file becomes one child of cn=schema, numbered in load order: {{0}}core, {{1}}cosine and so on. A file that builds on another must come after it. Once loaded, a schema stays in cn=config - removing one is not supported while entries use it." }
                 }
                 if loaded.is_empty() {
-                    p { class: "text-xs text-base-content/60", "cn=schema could not be read." }
+                    p { class: NOTE_CLASS, "cn=schema could not be read." }
                 }
                 for (cn , count) in loaded.iter() {
                     p { key: "{cn}", class: "text-xs",
@@ -871,7 +1057,7 @@ fn SchemaTiles(tree: AdminTree) -> Element {
                         div { class: "text-sm font-semibold", "Prepared change" }
                         pre { class: PRE, "sudo ldapadd -Y EXTERNAL -H ldapi:/// -f /etc/openldap/schema/{name}.ldif" }
                         if let Some(file) = tree.nixos_config.clone() {
-                            p { class: "mt-2 text-xs text-base-content/70", "On NixOS, in {file}, then sudo nixos-rebuild switch:" }
+                            p { class: "mt-2 {NOTE_CLASS}", "On NixOS, in {file}, then sudo nixos-rebuild switch:" }
                             pre { class: PRE, "services.openldap.settings.children.\"cn=schema\".includes = [\n  # ...the files already there, then:\n  \"${{pkgs.openldap}}/etc/schema/{name}.ldif\"\n];" }
                         }
                     }

@@ -39,6 +39,9 @@ pub fn SecurityTopic(topic: String) -> Element {
             }
         }
         p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
+        if slug == "authorisation" {
+            div { class: "flex flex-wrap items-stretch gap-4", super::authorisation::RulesTile {} }
+        }
         if slug == "authentication" {
             div { class: "flex flex-wrap items-stretch gap-4", AuthSasl {}
                 AuthPlugins {} }

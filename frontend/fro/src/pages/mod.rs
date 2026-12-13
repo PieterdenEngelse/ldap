@@ -14,6 +14,7 @@ mod config_security;
 mod config_slapd;
 mod config_slapdconf;
 mod config_topic;
+mod connecting;
 mod diagram;
 mod distributed;
 mod gui;
@@ -57,7 +58,7 @@ pub use schema::Schema;
 pub use security::Security;
 pub use security_topic::SecurityTopic;
 pub use subpage::{
-    AuthenticationSub, ConceptPerformance, DistributedTopic, HomeTopic, PluginsTopic,
-    TextFormatTopic,
+    AuthenticationSub, AuthorisationSub, ConceptPerformance, DistributedTopic, HomeTopic,
+    PluginsTopic, TextFormatTopic,
 };
 pub use text_format::TextFormat;

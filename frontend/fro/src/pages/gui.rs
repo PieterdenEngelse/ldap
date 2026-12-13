@@ -5,7 +5,7 @@
 //! day; Apache Directory Studio's were not looked up there.
 use super::tile::H4;
 use crate::api::{self, GuiProgram};
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 
 #[derive(PartialEq)]
@@ -22,6 +22,8 @@ struct Program {
     good_for: &'static str,
     /// NixOS, Debian/Ubuntu, Fedora, Windows.
     install: [&'static str; 4],
+    /// What to do the first time it starts, step by step; empty for none.
+    first_start: &'static [&'static str],
 }
 
 const DESKTOP: [Program; 5] = [
@@ -30,14 +32,25 @@ const DESKTOP: [Program; 5] = [
         name: "Apache Directory Studio",
         site: "https://directory.apache.org/studio/downloads.html",
         what: "the most complete LDAP desktop client: browse, edit, schema, LDIF",
-        about: "An Eclipse-based client from the Apache Directory project. Browses the tree, edits entries with a form per attribute syntax, runs searches, imports and exports LDIF and DSML, shows the server's schema and edits cn=config. Works with any LDAP server, Active Directory included.",
-        runs_on: "Linux, Windows, macOS; needs Java 17 or later",
+        about: "An Eclipse-based client from the Apache Directory project. Browses the tree, edits entries with a form per attribute syntax, runs searches, imports and exports LDIF and DSML, and shows the server's schema. cn=config and cn=Monitor appear in its tree like any other when the login may read them. Works with any LDAP server, Active Directory included.",
+        runs_on: "Linux, Windows, macOS; needs Java 11 or later. The latest release, 2.0.0-M17 (2021), cannot use TLS 1.3 - see First start",
         good_for: "day-to-day editing, reading the schema, LDIF import and export",
         install: [
-            "pkgs.apache-directory-studio",
+            "pkgs.apache-directory-studio, wrapped to disable TLS 1.3 (First start, step 3)",
             "not packaged: the download from directory.apache.org/studio",
             "not packaged: the download from directory.apache.org/studio",
             "installer from directory.apache.org/studio",
+        ],
+        first_start: &[
+            "On a new workspace a Welcome tab fills the window, and may be blank: close it with the x on its tab. Under it is the LDAP perspective - LDAP Browser view top left, Connections view bottom left, its tab so narrow it may read Conne. If something else shows: Window > Open Perspective > Other... > LDAP.",
+            "Start the New Connection wizard: the New Connection... button, first in the Connections view's toolbar.",
+            "Studio 2.0.0-M17 loses replies over TLS 1.3 (DIRSTUDIO-1287, fixed in no release yet): slapd answers, Studio waits 30 s and reports ERR_04169 response queue emptied - even when the password was right. Start it with TLS 1.3 disabled for Studio alone: JDK_JAVA_OPTIONS=-Djava.security.properties=FILE, where FILE sets jdk.tls.disabledAlgorithms to the JDK's default list with TLSv1.3 added. It then uses TLS 1.2. -Djdk.tls.client.protocols=TLSv1.2 does not help: Studio overrides it.",
+            "Network Parameter page: a Connection name, the server's Hostname - the name its certificate carries, and one the server listens on - and an Encryption method: No encryption, Use SSL encryption (ldaps://) or Use StartTLS extension. Port stays 389 whatever you choose: set 636 for ldaps://. Read-Only blocks every change, a safe way to look around. Check Network Parameter, then Next.",
+            "A Certificate Trust dialog appears when Java cannot validate the server's certificate, as with a self-signed one or a local CA ('the issuer certificate is unknown'). Don't trust this certificate is preselected: pick Always trust this certificate (View Certificate... first, to check it), then OK. The attempt the dialog interrupted fails with a TLS handshake error; the next one goes through.",
+            "Authentication page: Simple Authentication is preselected. Bind DN or user and Bind password of an account allowed to write - the database's olcRootDN only if it has an olcRootPW. A root DN like gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth is root over the local socket and has no password: make a separate account for Studio. A wrong password shows LDAP result code 49 - invalidCredentials. No Authentication is anonymous and sees only what the access rules give anonymous.",
+            "Save password is on and keeps the password as plain text in the workspace's connections.xml: turn it off to be asked at each connect. Check Authentication, then Finish - the Browser Options and Edit Options pages after it can stay as they are (Get base DNs from Root DSE on; Count Limit 1000 caps one view).",
+            "The connection opens: the LDAP Browser view shows the DIT, the Root DSE and the server's trees under it; select an entry to edit it in the Entry editor. A DIT with only the Root DSE means the login may read nothing else.",
+            "Studio's methods are No Authentication, Simple, DIGEST-MD5, CRAM-MD5 and GSSAPI - no SASL EXTERNAL and no ldapi://. What only root over the local socket may do, such as changing cn=config, stays with sudo ldapmodify -Y EXTERNAL -H ldapi:///.",
         ],
     },
     Program {
@@ -54,6 +67,7 @@ const DESKTOP: [Program; 5] = [
             "not packaged: the download from jxplorer.org",
             "installer from jxplorer.org",
         ],
+        first_start: &[],
     },
     Program {
         id: "ldap-admin",
@@ -69,6 +83,7 @@ const DESKTOP: [Program; 5] = [
             "-",
             "download from ldapadmin.org",
         ],
+        first_start: &[],
     },
     Program {
         id: "ldp",
@@ -84,6 +99,7 @@ const DESKTOP: [Program; 5] = [
             "-",
             "ldp.exe: on Windows Server, or in RSAT: Settings > Optional features > RSAT: Active Directory Domain Services",
         ],
+        first_start: &[],
     },
     Program {
         id: "adsiedit",
@@ -99,6 +115,7 @@ const DESKTOP: [Program; 5] = [
             "-",
             "adsiedit.msc: on a domain controller, or in RSAT",
         ],
+        first_start: &[],
     },
 ];
 
@@ -117,6 +134,7 @@ const WEB: [Program; 2] = [
             "phpldapadmin",
             "-",
         ],
+        first_start: &[],
     },
     Program {
         id: "lam",
@@ -132,6 +150,7 @@ const WEB: [Program; 2] = [
             "not packaged: the RPM from ldap-account-manager.org",
             "-",
         ],
+        first_start: &[],
     },
 ];
 
@@ -141,7 +160,9 @@ const SYSTEMS: [&str; 4] = ["NixOS", "Debian / Ubuntu", "Fedora", "Windows"];
 #[component]
 fn GuiInfo(g: &'static Program) -> Element {
     rsx! {
-        InfoButton { title: g.name.to_string(),
+        InfoButton { title: g.name.to_string(), wide: !g.first_start.is_empty(),
+            div { class: if g.first_start.is_empty() { "" } else { "grid gap-x-8 lg:grid-cols-2" },
+            div {
             p { class: "text-sm leading-relaxed text-base-content/80", "{g.about}" }
             table { class: "table table-xs mt-3 text-xs",
                 tbody {
@@ -167,7 +188,22 @@ fn GuiInfo(g: &'static Program) -> Element {
                 }
             }
             p { class: INFO_PARA_CLASS,
-                "NixOS as checked against nixpkgs on this machine; Debian, Ubuntu and Fedora against packages.debian.org, packages.ubuntu.com and packages.fedoraproject.org (2026-12-12), except Apache Directory Studio, which is from its own download page."
+                "Package names as of 2026-12-12: NixOS from nixpkgs; Debian, Ubuntu and Fedora from packages.debian.org, packages.ubuntu.com and packages.fedoraproject.org. Apache Directory Studio is from its own download page."
+            }
+            }
+            if !g.first_start.is_empty() {
+                div {
+                    h4 { class: "{H4} mt-4 lg:mt-0", "First start" }
+                    ol { class: "mt-1 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-base-content/80",
+                        for (i , step) in g.first_start.iter().enumerate() {
+                            li { key: "{i}", "{step}" }
+                        }
+                    }
+                    p { class: "mt-2 {NOTE_CLASS}",
+                        "Each step checked against Studio 2.0.0-M17 and OpenLDAP 2.6 on 2026-12-12: the wizard, the dialogs and their errors as Studio shows them, and the server's log for what reached it."
+                    }
+                }
+            }
             }
         }
     }

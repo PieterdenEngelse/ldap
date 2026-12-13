@@ -6,7 +6,7 @@
 use super::change::Prepared;
 use super::tile::PRE;
 use crate::api::{self, AdminTree};
-use crate::components::{InfoButton, INFO_PARA_CLASS};
+use crate::components::{InfoButton, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 
 /// Schema files shipped with OpenLDAP: their entries are left as they are.
@@ -415,7 +415,7 @@ pub(super) fn SchemaEditor(nixos: Option<String>, looks_nixos: bool) -> Element 
                     InfoButton { title: "A schema entry of your own",
                         body: "Your definitions go into a schema entry of their own under cn=schema - cn=local, say - not into the shipped files (core, cosine, inetorgperson): those stay as OpenLDAP ships them, so an upgrade never collides with your changes.\\n\\nA new entry is added with ldapadd; definitions for an entry that exists are added to it with ldapmodify. slapd checks every definition when it is applied and refuses one that is malformed, reuses a name or OID, or names an attribute that does not exist.\\n\\nOnce in, a definition can be used at once: add the auxiliary class to an entry's objectClass and give it the new attributes. Changing or removing a definition later is harder - not while any entry uses it - so try new ones on the experimental arc first." }
                 }
-                p { class: "text-xs text-base-content/70",
+                p { class: NOTE_CLASS,
                     if own.is_empty() { "No schema entry of your own yet; the draft prepares a new one." } else { "Your entries: {own.join(\", \")}" }
                 }
                 label { class: "mt-1 text-xs text-base-content/70", "Entry name (cn)" }

@@ -4,7 +4,70 @@
 //! Ubuntu and RHEL/Fedora ones are those distributions' package defaults,
 //! not checked here. OpenLDAP has no official Windows build, so the Windows
 //! column gives the Active Directory counterpart.
+use super::info::{InfoModal, NOTE_CLASS};
 use dioxus::prelude::*;
+
+/// Phrases in a table cell that open their own modal, wherever they occur:
+/// (the phrase, the modal's title, its text - paragraphs split on a blank
+/// line).
+const CELL_TERMS: &[(&str, &str, &str)] = &[
+    (
+        "Local Security Authority",
+        "Local Security Authority (LSA)",
+        "The Windows subsystem that decides who is logging on, running as the process lsass.exe. It takes the credentials the sign-in screen collected, hands them to an authentication package - Kerberos for a domain account, NTLM (MSV1_0) for a local one or as fallback, Negotiate to choose between them - and on success builds the access token every process of the session carries: the user's SID and group SIDs.\n\nIt also enforces the local security policy (who may log on locally, over the network, as a service), keeps cached domain logons so a laptop can sign in away from a domain controller, and holds machine secrets. In PAM terms it is the auth and account stacks in one. Its settings are in Local Security Policy (secpol.msc) or, in a domain, group policy, and under HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa.",
+    ),
+    (
+        "credential providers",
+        "Credential providers",
+        "The components that draw the Windows sign-in screen and collect what the user offers: a password, a PIN or Windows Hello face or fingerprint, a smart card. LogonUI loads each registered provider; every one adds its own tile or option. They replaced GINA, the single replaceable logon DLL of Windows XP and earlier.\n\nA provider only gathers credentials and passes them on - Winlogon hands them to the Local Security Authority, which does the checking. Third parties add their own, for multi-factor logins for instance. They are COM objects registered under HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\Credential Providers. In PAM terms they are the conversation: the part that asks.",
+    ),
+];
+
+/// A table cell's text, any phrase in CELL_TERMS a link to its modal.
+#[component]
+fn Cell(text: &'static str) -> Element {
+    let mut open = use_signal(|| None::<usize>);
+    let mut runs: Vec<(&str, Option<usize>)> = Vec::new();
+    let mut rest = text;
+    loop {
+        let next = CELL_TERMS
+            .iter()
+            .enumerate()
+            .filter_map(|(k, t)| rest.find(t.0).map(|at| (at, k)))
+            .min();
+        let Some((at, k)) = next else {
+            runs.push((rest, None));
+            break;
+        };
+        if at > 0 {
+            runs.push((&rest[..at], None));
+        }
+        let len = CELL_TERMS[k].0.len();
+        runs.push((&rest[at..at + len], Some(k)));
+        rest = &rest[at + len..];
+    }
+    rsx! {
+        for (i , (words , term)) in runs.into_iter().enumerate() {
+            match term {
+                Some(k) => rsx! {
+                    button { key: "{i}", class: "link link-primary font-mono text-left",
+                        aria_label: "What \"{words}\" is",
+                        onclick: move |_| open.set(Some(k)),
+                        "{words}"
+                    }
+                },
+                None => rsx! { span { key: "{i}", "{words}" } },
+            }
+        }
+        if let Some(k) = open() {
+            InfoModal {
+                title: CELL_TERMS[k].1.to_string(),
+                body: CELL_TERMS[k].2.to_string(),
+                onclose: move |_| open.set(None),
+            }
+        }
+    }
+}
 
 /// One thing to find, on each system. An empty cell is left out as "-".
 #[derive(PartialEq)]
@@ -661,6 +724,173 @@ pub fn places(key: &str) -> &'static [Place] {
             ];
             &P
         }
+        "pam" => {
+            const P: [Place; 2] = [
+                p(
+                    "Its configuration",
+                    "security.pam.services.<name> in configuration.nix; /etc/pam.d is generated from it",
+                    "/etc/pam.d/common-auth and the other common-* files, written by pam-auth-update",
+                    "/etc/pam.d/system-auth and password-auth, written by authselect",
+                    "no PAM: the Local Security Authority and credential providers do this job",
+                ),
+                p(
+                    "The SSSD module",
+                    "pam_sss.so, from the sssd package",
+                    "pam_sss.so, package libpam-sss",
+                    "pam_sss.so, package sssd-client",
+                    "",
+                ),
+            ];
+            &P
+        }
+        "nss" => {
+            const P: [Place; 2] = [
+                p(
+                    "Its configuration",
+                    "/etc/nsswitch.conf, generated from system.nssDatabases",
+                    "/etc/nsswitch.conf",
+                    "/etc/nsswitch.conf, written by authselect",
+                    "no NSS: names are looked up in the domain",
+                ),
+                p(
+                    "Try a lookup",
+                    "getent passwd <user>; id <user>",
+                    "the same",
+                    "the same",
+                    "whoami /all, for the user logged in",
+                ),
+            ];
+            &P
+        }
+        "sssd" => {
+            const P: [Place; 3] = [
+                p(
+                    "Its configuration",
+                    "services.sssd.enable and services.sssd.config, written to /etc/sssd/sssd.conf",
+                    "/etc/sssd/sssd.conf (mode 600), packages sssd-ldap libnss-sss libpam-sss",
+                    "/etc/sssd/sssd.conf (mode 600), package sssd-ldap; authselect select sssd",
+                    "no SSSD: a domain member does this itself",
+                ),
+                p(
+                    "Its log",
+                    "journalctl -u sssd",
+                    "/var/log/sssd/",
+                    "/var/log/sssd/",
+                    "",
+                ),
+                p(
+                    "Empty its cache",
+                    "sss_cache -E",
+                    "the same",
+                    "the same",
+                    "",
+                ),
+            ];
+            &P
+        }
+        "kerberos" => {
+            const P: [Place; 2] = [
+                p(
+                    "Tickets",
+                    "klist; kinit <user>",
+                    "the same, package krb5-user",
+                    "the same, package krb5-workstation",
+                    "klist",
+                ),
+                p(
+                    "Its configuration",
+                    "/etc/krb5.conf, from security.krb5.settings",
+                    "/etc/krb5.conf",
+                    "/etc/krb5.conf",
+                    "none: the domain's DNS records name the KDCs",
+                ),
+            ];
+            &P
+        }
+        "group-policy" => {
+            const P: [Place; 3] = [
+                p("Apply it now", "", "", "", "gpupdate /force"),
+                p("See what applies", "", "", "", "gpresult /r"),
+                p("Edit it", "", "", "", "gpmc.msc, on a server or with RSAT"),
+            ];
+            &P
+        }
+        "domain-joined" => {
+            const P: [Place; 2] = [
+                p(
+                    "Join a domain",
+                    "SSSD's ad provider, configured by hand",
+                    "realm join <domain>, packages realmd sssd adcli",
+                    "realm join <domain>, packages realmd sssd adcli",
+                    "Settings > Accounts > Access work or school, or Add-Computer -DomainName <domain>",
+                ),
+                p(
+                    "See whether it is joined",
+                    "",
+                    "realm list",
+                    "realm list",
+                    "System Properties (sysdm.cpl): the Domain line",
+                ),
+            ];
+            &P
+        }
+        "login" => {
+            const P: [Place; 2] = [
+                p(
+                    "Its PAM stack",
+                    "security.pam.services.login; /etc/pam.d/login is generated",
+                    "/etc/pam.d/login, which includes common-auth",
+                    "/etc/pam.d/login, which includes system-auth",
+                    "no login program: the sign-in screen and the Local Security Authority",
+                ),
+                p(
+                    "Is the user known?",
+                    "getent passwd <user>",
+                    "the same",
+                    "the same",
+                    "",
+                ),
+            ];
+            &P
+        }
+        "ssh" => {
+            const P: [Place; 2] = [
+                p(
+                    "The server's configuration",
+                    "services.openssh.settings; /etc/ssh/sshd_config is generated",
+                    "/etc/ssh/sshd_config and sshd_config.d/",
+                    "/etc/ssh/sshd_config and sshd_config.d/",
+                    "C:\\ProgramData\\ssh\\sshd_config, with the OpenSSH Server feature",
+                ),
+                p(
+                    "Keys from the directory",
+                    "AuthorizedKeysCommand sss_ssh_authorizedkeys",
+                    "the same, package sssd",
+                    "the same, package sssd-common",
+                    "",
+                ),
+            ];
+            &P
+        }
+        "sudo" => {
+            const P: [Place; 2] = [
+                p(
+                    "Its rules",
+                    "security.sudo.extraRules; /etc/sudoers is generated",
+                    "/etc/sudoers and /etc/sudoers.d/, edited with visudo",
+                    "/etc/sudoers and /etc/sudoers.d/, edited with visudo",
+                    "no sudo by default: Run as administrator, or sudo for Windows (Windows 11 24H2)",
+                ),
+                p(
+                    "Rules from the directory",
+                    "sudoers: files sss in nsswitch, sudo_provider in sssd.conf",
+                    "the same, package libsss-sudo",
+                    "the same",
+                    "",
+                ),
+            ];
+            &P
+        }
         "plugins" => {
             const P: [Place; 4] = [
                 p(
@@ -816,7 +1046,7 @@ pub fn WhereToFind(topic: &'static str) -> Element {
                             td { class: "align-top font-medium", "{r.what}" }
                             for (i , c) in [r.nixos, r.debian, r.rhel, r.windows].into_iter().enumerate() {
                                 td { key: "{i}", class: "align-top break-words font-mono text-base-content/80",
-                                    if c.is_empty() { "-" } else { "{c}" }
+                                    if c.is_empty() { "-" } else { Cell { text: c } }
                                 }
                             }
                         }
@@ -824,8 +1054,8 @@ pub fn WhereToFind(topic: &'static str) -> Element {
                 }
             }
         }
-        p { class: "mt-1 text-xs text-base-content/60",
-            "NixOS as checked on this machine; Debian, Ubuntu and Fedora as their packages set it up. RHEL 8 and later have no OpenLDAP server package - Red Hat moved to 389 Directory Server - so the RHEL column is Fedora's layout; Symas's packages for RHEL install under /opt/symas. OpenLDAP has no official Windows build, so the Windows column gives the counterpart in Active Directory, the directory Windows networks run."
+        p { class: "mt-1 {NOTE_CLASS}",
+            "NixOS as its openldap module sets it up; Debian, Ubuntu and Fedora as their packages set it up. RHEL 8 and later have no OpenLDAP server package - Red Hat moved to 389 Directory Server - so the RHEL column is Fedora's layout; Symas's packages for RHEL install under /opt/symas. OpenLDAP has no official Windows build, so the Windows column gives the counterpart in Active Directory, the directory Windows networks run."
         }
     }
 }
