@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" role="img" aria-label="Every login reaches the directory through a middleman" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 410" role="img" aria-label="Every login reaches the directory through a middleman" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
   <style>
     .box { fill: #ffffff; stroke: #c9cdd3; stroke-width: 1.25; }
     .dir { fill: #e8f0fd; stroke: #2f6fd6; stroke-width: 2; }
@@ -8,6 +8,7 @@
     .title { fill: #111827; font-size: 16px; font-weight: 600; }
     .wire { stroke: #9ca3af; stroke-width: 1.5; fill: none; }
     .tip { fill: #9ca3af; }
+    .lk { fill: #2563eb; text-decoration: underline; cursor: pointer; }
     @media (prefers-color-scheme: dark) {
       .box { fill: #1f2430; stroke: #4b5263; }
       .dir { fill: #1e2a44; stroke: #6ea0f5; }
@@ -17,12 +18,13 @@
       .title { fill: #f3f4f6; }
       .wire { stroke: #6b7280; }
       .tip { fill: #6b7280; }
+      .lk { fill: #7aa7ff; }
     }
   </style>
   <text class="title" x="10" y="24">Every login reaches the directory through a middleman</text>
   <text class="head" x="10" y="58">Where the login starts</text>
-  <text class="head" x="290" y="58">The middleman: searches, then binds</text>
-  <text class="head" x="720" y="58">The directory</text>
+  <text class="head" x="290" y="58">The middleman: <a href="#applications"><tspan class="lk">searches</tspan></a>, then <a href="#applications"><tspan class="lk">binds</tspan></a></text>
+  <text class="head" x="720" y="58"><a href="#what-the-directory-must-hold"><tspan class="lk">The directory</tspan></a></text>
 
   <!-- connectors: start → middleman → directory, one per row -->
   <g>
@@ -38,28 +40,28 @@
 
   <!-- where the login starts -->
   <rect class="box" x="10" y="75" width="220" height="60" rx="8"/>
-  <text class="name" x="22" y="99">Linux login</text><text class="line" x="22" y="120">login, ssh, sudo</text>
+  <text class="name" x="22" y="99">Linux login</text><text class="line" x="22" y="120"><a href="#linux-and-unix"><tspan class="lk">login</tspan></a>, <a href="#what-it-reads"><tspan class="lk">ssh</tspan></a>, <a href="#what-it-reads"><tspan class="lk">sudo</tspan></a></text>
   <rect class="box" x="10" y="155" width="220" height="60" rx="8"/>
   <text class="name" x="22" y="179">Login screen</text><text class="line" x="22" y="200">GLPI, Grafana, Nextcloud</text>
   <rect class="box" x="10" y="235" width="220" height="60" rx="8"/>
-  <text class="name" x="22" y="259">Single sign-on apps</text><text class="line" x="22" y="280">OpenID Connect, SAML</text>
+  <text class="name" x="22" y="259">Single sign-on apps</text><text class="line" x="22" y="280"><a href="#examples"><tspan class="lk">OpenID Connect</tspan></a>, <a href="#examples"><tspan class="lk">SAML</tspan></a></text>
   <rect class="box" x="10" y="335" width="220" height="60" rx="8"/>
-  <text class="name" x="22" y="359">Windows login</text><text class="line" x="22" y="380">a domain-joined computer</text>
+  <text class="name" x="22" y="359">Windows login</text><text class="line" x="22" y="380"><a href="#windows"><tspan class="lk">a domain-joined computer</tspan></a></text>
 
   <!-- the middleman -->
   <rect class="box" x="290" y="75" width="360" height="60" rx="8"/>
-  <text class="name" x="302" y="99">PAM and NSS, via SSSD</text><text class="line" x="302" y="120">caches users, checks passwords by bind</text>
+  <text class="name" x="302" y="99"><a href="#linux-and-unix"><tspan class="lk">PAM</tspan></a> and <a href="#linux-and-unix"><tspan class="lk">NSS</tspan></a>, via <a href="#linux-and-unix"><tspan class="lk">SSSD</tspan></a></text><text class="line" x="302" y="120"><a href="#linux-and-unix"><tspan class="lk">caches users</tspan></a>, <a href="#linux-and-unix"><tspan class="lk">checks passwords</tspan></a> by <a href="#two-jobs"><tspan class="lk">bind</tspan></a></text>
   <rect class="box" x="290" y="155" width="360" height="60" rx="8"/>
-  <text class="name" x="302" y="179">The application itself</text><text class="line" x="302" y="200">search as service account, bind as user</text>
+  <text class="name" x="302" y="179">The application itself</text><text class="line" x="302" y="200"><a href="#applications"><tspan class="lk">search as service account</tspan></a>, <a href="#applications"><tspan class="lk">bind as user</tspan></a></text>
   <rect class="box" x="290" y="235" width="360" height="60" rx="8"/>
-  <text class="name" x="302" y="259">Keycloak or another SSO server</text><text class="line" x="302" y="280">the only one that talks LDAP</text>
+  <text class="name" x="302" y="259">Keycloak or another SSO server</text><text class="line" x="302" y="280"><a href="#examples"><tspan class="lk">the only one that talks LDAP</tspan></a></text>
   <rect class="box" x="290" y="335" width="360" height="60" rx="8"/>
-  <text class="name" x="302" y="359">Domain controller</text><text class="line" x="302" y="380">Kerberos, Netlogon, group policy</text>
+  <text class="name" x="302" y="359"><a href="#windows"><tspan class="lk">Domain controller</tspan></a></text><text class="line" x="302" y="380"><a href="#windows"><tspan class="lk">Kerberos</tspan></a>, <a href="#windows"><tspan class="lk">Netlogon</tspan></a>, <a href="#windows"><tspan class="lk">group policy</tspan></a></text>
 
   <!-- the directories -->
   <rect class="dir" x="720" y="75" width="270" height="220" rx="8"/>
   <text class="name" x="732" y="99">OpenLDAP</text>
-  <text class="line" x="732" y="120">users, groups,</text><text class="line" x="732" y="140">service accounts</text>
+  <text class="line" x="732" y="120"><a href="#what-the-directory-must-hold"><tspan class="lk">users</tspan></a>, <a href="#what-the-directory-must-hold"><tspan class="lk">groups</tspan></a>,</text><text class="line" x="732" y="140"><a href="#what-the-directory-must-hold"><tspan class="lk">service accounts</tspan></a></text>
   <rect class="box" x="720" y="335" width="270" height="60" rx="8"/>
-  <text class="name" x="732" y="359">Active Directory</text><text class="line" x="732" y="380">not OpenLDAP</text>
+  <text class="name" x="732" y="359"><a href="#windows"><tspan class="lk">Active Directory</tspan></a></text><text class="line" x="732" y="380">not OpenLDAP</text>
 </svg>

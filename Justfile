@@ -158,3 +158,4 @@ clean:
 # Edit the markdown, then run this; never edit the HTML.
 docs-html:
     cd docs && nix shell nixpkgs#pandoc --command pandoc connecting-to-ldap.md -f gfm -t html5 -s --embed-resources --metadata title="Connecting to LDAP" -H doc-style.html -o ../frontend/fro/assets/docs/connecting-to-ldap.html
+    cd docs && python3 inline-svg.py ../frontend/fro/assets/docs/connecting-to-ldap.html connecting-to-ldap.svg

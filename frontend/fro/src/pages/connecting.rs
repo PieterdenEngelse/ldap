@@ -11,7 +11,15 @@ use dioxus_router::Link;
 /// The "Connecting to LDAP" doc as a page the app serves itself. Built from
 /// docs/connecting-to-ldap.md with `just docs-html`; change the markdown and
 /// rebuild, never the HTML.
-const DOC_PAGE: Asset = asset!("/assets/docs/connecting-to-ldap.html");
+///
+/// No hash in its file name, so it keeps one address -
+/// /assets/connecting-to-ldap.html - and a refresh of an open doc tab shows
+/// the newest build. With the hash, every rebuild was a new file and an open
+/// tab kept showing the old one.
+const DOC_PAGE: Asset = asset!(
+    "/assets/docs/connecting-to-ldap.html",
+    AssetOptions::builder().with_hash_suffix(false)
+);
 
 const W: f64 = 1000.0;
 const H: f64 = 400.0;

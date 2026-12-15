@@ -38,6 +38,24 @@ The frontend is a wasm target.
 
 The flake sees only files git knows - `git add -N` a new source file.
 
+## Seeing a change
+
+pde checks every change on the dx dev server (:8199) right after it is
+reported. **Every report of a change ends with the step that makes it
+visible** - a Stop hook (`~/.claude/hooks/ldap-reload-line.py`) blocks a
+reply that leaves it out.
+
+| what changed | step on :8199 |
+|---|---|
+| text or markup inside `rsx!` | nothing: hot reload |
+| other Rust (logic, a new component, a route, a link target) | `just build-frontend`, then Ctrl+Shift+R: dx serve here does not rebuild on its own (seen 2026-12-15: it had not rebuilt since 12-13) |
+| anything under `frontend/fro/assets/` (the doc pages from `just docs-html`, `asset!()` files) | `just build-frontend`, then Ctrl+Shift+R. The Connecting doc has a fixed address (`/assets/connecting-to-ldap.html`, no hash), so refreshing its tab is enough; a hashed asset gets a new name each build and an open tab keeps the old one |
+| a `just build-frontend` run by hand | Ctrl+Shift+R: same output dir, but dx does not tell open tabs |
+| the backend (`/api`, settings, starting programs) | `just deploy`: :8199 proxies `/api` to the installed :3300 |
+| a full reload still shows old content | restart `just dev-frontend` |
+
+:3300, the installed copy, shows any change only after `just deploy`.
+
 ## Rules
 
 - **Every setting is registered in `backend/src/settings.rs`** and read

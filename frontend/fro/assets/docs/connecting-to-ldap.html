@@ -202,7 +202,73 @@ Linux, the application itself, or a single sign-on server - searches the
 directory for the user and checks the password with a bind. Windows is
 the exception: it logs in against Active Directory, which OpenLDAP
 cannot stand in for.</p>
-<p><img role="img" aria-label="Every login reaches the directory through a middleman: Linux logins, login screens and single sign-on apps reach OpenLDAP through SSSD, the application or an SSO server; Windows logins go through a domain controller to Active Directory" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDQxMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJFdmVyeSBsb2dpbiByZWFjaGVzIHRoZSBkaXJlY3RvcnkgdGhyb3VnaCBhIG1pZGRsZW1hbiIgZm9udC1mYW1pbHk9InN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgU2Vnb2UgVUksIHNhbnMtc2VyaWYiPgogIDxzdHlsZT4KICAgIC5ib3ggeyBmaWxsOiAjZmZmZmZmOyBzdHJva2U6ICNjOWNkZDM7IHN0cm9rZS13aWR0aDogMS4yNTsgfQogICAgLmRpciB7IGZpbGw6ICNlOGYwZmQ7IHN0cm9rZTogIzJmNmZkNjsgc3Ryb2tlLXdpZHRoOiAyOyB9CiAgICAubmFtZSB7IGZpbGw6ICNjMjQxMGM7IGZvbnQtc2l6ZTogMTVweDsgZm9udC13ZWlnaHQ6IDYwMDsgfQogICAgLmxpbmUgeyBmaWxsOiAjMzc0MTUxOyBmb250LXNpemU6IDEzLjVweDsgfQogICAgLmhlYWQgeyBmaWxsOiAjNmI3MjgwOyBmb250LXNpemU6IDEzcHg7IH0KICAgIC50aXRsZSB7IGZpbGw6ICMxMTE4Mjc7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDYwMDsgfQogICAgLndpcmUgeyBzdHJva2U6ICM5Y2EzYWY7IHN0cm9rZS13aWR0aDogMS41OyBmaWxsOiBub25lOyB9CiAgICAudGlwIHsgZmlsbDogIzljYTNhZjsgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICAuYm94IHsgZmlsbDogIzFmMjQzMDsgc3Ryb2tlOiAjNGI1MjYzOyB9CiAgICAgIC5kaXIgeyBmaWxsOiAjMWUyYTQ0OyBzdHJva2U6ICM2ZWEwZjU7IH0KICAgICAgLm5hbWUgeyBmaWxsOiAjZmI5MjNjOyB9CiAgICAgIC5saW5lIHsgZmlsbDogI2QxZDVkYjsgfQogICAgICAuaGVhZCB7IGZpbGw6ICM5Y2EzYWY7IH0KICAgICAgLnRpdGxlIHsgZmlsbDogI2YzZjRmNjsgfQogICAgICAud2lyZSB7IHN0cm9rZTogIzZiNzI4MDsgfQogICAgICAudGlwIHsgZmlsbDogIzZiNzI4MDsgfQogICAgfQogIDwvc3R5bGU+CiAgPHRleHQgY2xhc3M9InRpdGxlIiB4PSIxMCIgeT0iMjQiPkV2ZXJ5IGxvZ2luIHJlYWNoZXMgdGhlIGRpcmVjdG9yeSB0aHJvdWdoIGEgbWlkZGxlbWFuPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJoZWFkIiB4PSIxMCIgeT0iNTgiPldoZXJlIHRoZSBsb2dpbiBzdGFydHM8L3RleHQ+CiAgPHRleHQgY2xhc3M9ImhlYWQiIHg9IjI5MCIgeT0iNTgiPlRoZSBtaWRkbGVtYW46IHNlYXJjaGVzLCB0aGVuIGJpbmRzPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJoZWFkIiB4PSI3MjAiIHk9IjU4Ij5UaGUgZGlyZWN0b3J5PC90ZXh0PgoKICA8IS0tIGNvbm5lY3RvcnM6IHN0YXJ0IOKGkiBtaWRkbGVtYW4g4oaSIGRpcmVjdG9yeSwgb25lIHBlciByb3cgLS0+CiAgPGc+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTIzMCAxMDVIMjgxIi8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSIyODgsMTA1IDI3OSwxMDAuNSAyNzksMTA5LjUiLz4KICAgIDxwYXRoIGNsYXNzPSJ3aXJlIiBkPSJNMjMwIDE4NUgyODEiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjI4OCwxODUgMjc5LDE4MC41IDI3OSwxODkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik0yMzAgMjY1SDI4MSIvPjxwb2x5Z29uIGNsYXNzPSJ0aXAiIHBvaW50cz0iMjg4LDI2NSAyNzksMjYwLjUgMjc5LDI2OS41Ii8+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTIzMCAzNjVIMjgxIiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjI4OCwzNjUgMjc5LDM2MC41IDI3OSwzNjkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik02NTAgMTA1SDcxMSIvPjxwb2x5Z29uIGNsYXNzPSJ0aXAiIHBvaW50cz0iNzE4LDEwNSA3MDksMTAwLjUgNzA5LDEwOS41Ii8+CiAgICA8cGF0aCBjbGFzcz0id2lyZSIgZD0iTTY1MCAxODVINzExIi8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSI3MTgsMTg1IDcwOSwxODAuNSA3MDksMTg5LjUiLz4KICAgIDxwYXRoIGNsYXNzPSJ3aXJlIiBkPSJNNjUwIDI2NUg3MTEiLz48cG9seWdvbiBjbGFzcz0idGlwIiBwb2ludHM9IjcxOCwyNjUgNzA5LDI2MC41IDcwOSwyNjkuNSIvPgogICAgPHBhdGggY2xhc3M9IndpcmUiIGQ9Ik02NTAgMzY1SDcxMSIgc3Ryb2tlLWRhc2hhcnJheT0iNSA0Ii8+PHBvbHlnb24gY2xhc3M9InRpcCIgcG9pbnRzPSI3MTgsMzY1IDcwOSwzNjAuNSA3MDksMzY5LjUiLz4KICA8L2c+CgogIDwhLS0gd2hlcmUgdGhlIGxvZ2luIHN0YXJ0cyAtLT4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSIxMCIgeT0iNzUiIHdpZHRoPSIyMjAiIGhlaWdodD0iNjAiIHJ4PSI4Ii8+CiAgPHRleHQgY2xhc3M9Im5hbWUiIHg9IjIyIiB5PSI5OSI+TGludXggbG9naW48L3RleHQ+PHRleHQgY2xhc3M9ImxpbmUiIHg9IjIyIiB5PSIxMjAiPmxvZ2luLCBzc2gsIHN1ZG88L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjE1NSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjE3OSI+TG9naW4gc2NyZWVuPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIyMiIgeT0iMjAwIj5HTFBJLCBHcmFmYW5hLCBOZXh0Y2xvdWQ8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjIzNSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjI1OSI+U2luZ2xlIHNpZ24tb24gYXBwczwvdGV4dD48dGV4dCBjbGFzcz0ibGluZSIgeD0iMjIiIHk9IjI4MCI+T3BlbklEIENvbm5lY3QsIFNBTUw8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMTAiIHk9IjMzNSIgd2lkdGg9IjIyMCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMjIiIHk9IjM1OSI+V2luZG93cyBsb2dpbjwvdGV4dD48dGV4dCBjbGFzcz0ibGluZSIgeD0iMjIiIHk9IjM4MCI+YSBkb21haW4tam9pbmVkIGNvbXB1dGVyPC90ZXh0PgoKICA8IS0tIHRoZSBtaWRkbGVtYW4gLS0+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMjkwIiB5PSI3NSIgd2lkdGg9IjM2MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMzAyIiB5PSI5OSI+UEFNIGFuZCBOU1MsIHZpYSBTU1NEPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjEyMCI+Y2FjaGVzIHVzZXJzLCBjaGVja3MgcGFzc3dvcmRzIGJ5IGJpbmQ8L3RleHQ+CiAgPHJlY3QgY2xhc3M9ImJveCIgeD0iMjkwIiB5PSIxNTUiIHdpZHRoPSIzNjAiIGhlaWdodD0iNjAiIHJ4PSI4Ii8+CiAgPHRleHQgY2xhc3M9Im5hbWUiIHg9IjMwMiIgeT0iMTc5Ij5UaGUgYXBwbGljYXRpb24gaXRzZWxmPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjIwMCI+c2VhcmNoIGFzIHNlcnZpY2UgYWNjb3VudCwgYmluZCBhcyB1c2VyPC90ZXh0PgogIDxyZWN0IGNsYXNzPSJib3giIHg9IjI5MCIgeT0iMjM1IiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjYwIiByeD0iOCIvPgogIDx0ZXh0IGNsYXNzPSJuYW1lIiB4PSIzMDIiIHk9IjI1OSI+S2V5Y2xvYWsgb3IgYW5vdGhlciBTU08gc2VydmVyPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjI4MCI+dGhlIG9ubHkgb25lIHRoYXQgdGFsa3MgTERBUDwvdGV4dD4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSIyOTAiIHk9IjMzNSIgd2lkdGg9IjM2MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iMzAyIiB5PSIzNTkiPkRvbWFpbiBjb250cm9sbGVyPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSIzMDIiIHk9IjM4MCI+S2VyYmVyb3MsIE5ldGxvZ29uLCBncm91cCBwb2xpY3k8L3RleHQ+CgogIDwhLS0gdGhlIGRpcmVjdG9yaWVzIC0tPgogIDxyZWN0IGNsYXNzPSJkaXIiIHg9IjcyMCIgeT0iNzUiIHdpZHRoPSIyNzAiIGhlaWdodD0iMjIwIiByeD0iOCIvPgogIDx0ZXh0IGNsYXNzPSJuYW1lIiB4PSI3MzIiIHk9Ijk5Ij5PcGVuTERBUDwvdGV4dD4KICA8dGV4dCBjbGFzcz0ibGluZSIgeD0iNzMyIiB5PSIxMjAiPnVzZXJzLCBncm91cHMsPC90ZXh0Pjx0ZXh0IGNsYXNzPSJsaW5lIiB4PSI3MzIiIHk9IjE0MCI+c2VydmljZSBhY2NvdW50czwvdGV4dD4KICA8cmVjdCBjbGFzcz0iYm94IiB4PSI3MjAiIHk9IjMzNSIgd2lkdGg9IjI3MCIgaGVpZ2h0PSI2MCIgcng9IjgiLz4KICA8dGV4dCBjbGFzcz0ibmFtZSIgeD0iNzMyIiB5PSIzNTkiPkFjdGl2ZSBEaXJlY3Rvcnk8L3RleHQ+PHRleHQgY2xhc3M9ImxpbmUiIHg9IjczMiIgeT0iMzgwIj5ub3QgT3BlbkxEQVA8L3RleHQ+Cjwvc3ZnPgo=" alt="Every login reaches the directory through a middleman: Linux logins, login screens and single sign-on apps reach OpenLDAP through SSSD, the application or an SSO server; Windows logins go through a domain controller to Active Directory" /></p>
+<p><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 410" role="img" aria-label="Every login reaches the directory through a middleman" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <style>
+    .box { fill: #ffffff; stroke: #c9cdd3; stroke-width: 1.25; }
+    .dir { fill: #e8f0fd; stroke: #2f6fd6; stroke-width: 2; }
+    .name { fill: #c2410c; font-size: 15px; font-weight: 600; }
+    .line { fill: #374151; font-size: 13.5px; }
+    .head { fill: #6b7280; font-size: 13px; }
+    .title { fill: #111827; font-size: 16px; font-weight: 600; }
+    .wire { stroke: #9ca3af; stroke-width: 1.5; fill: none; }
+    .tip { fill: #9ca3af; }
+    .lk { fill: #2563eb; text-decoration: underline; cursor: pointer; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2430; stroke: #4b5263; }
+      .dir { fill: #1e2a44; stroke: #6ea0f5; }
+      .name { fill: #fb923c; }
+      .line { fill: #d1d5db; }
+      .head { fill: #9ca3af; }
+      .title { fill: #f3f4f6; }
+      .wire { stroke: #6b7280; }
+      .tip { fill: #6b7280; }
+      .lk { fill: #7aa7ff; }
+    }
+  </style>
+  <text class="title" x="10" y="24">Every login reaches the directory through a middleman</text>
+  <text class="head" x="10" y="58">Where the login starts</text>
+  <text class="head" x="290" y="58">The middleman: <a href="#applications"><tspan class="lk">searches</tspan></a>, then <a href="#applications"><tspan class="lk">binds</tspan></a></text>
+  <text class="head" x="720" y="58"><a href="#what-the-directory-must-hold"><tspan class="lk">The directory</tspan></a></text>
+
+  <!-- connectors: start → middleman → directory, one per row -->
+  <g>
+    <path class="wire" d="M230 105H281"/><polygon class="tip" points="288,105 279,100.5 279,109.5"/>
+    <path class="wire" d="M230 185H281"/><polygon class="tip" points="288,185 279,180.5 279,189.5"/>
+    <path class="wire" d="M230 265H281"/><polygon class="tip" points="288,265 279,260.5 279,269.5"/>
+    <path class="wire" d="M230 365H281" stroke-dasharray="5 4"/><polygon class="tip" points="288,365 279,360.5 279,369.5"/>
+    <path class="wire" d="M650 105H711"/><polygon class="tip" points="718,105 709,100.5 709,109.5"/>
+    <path class="wire" d="M650 185H711"/><polygon class="tip" points="718,185 709,180.5 709,189.5"/>
+    <path class="wire" d="M650 265H711"/><polygon class="tip" points="718,265 709,260.5 709,269.5"/>
+    <path class="wire" d="M650 365H711" stroke-dasharray="5 4"/><polygon class="tip" points="718,365 709,360.5 709,369.5"/>
+  </g>
+
+  <!-- where the login starts -->
+  <rect class="box" x="10" y="75" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="99">Linux login</text><text class="line" x="22" y="120"><a href="#linux-and-unix"><tspan class="lk">login</tspan></a>, <a href="#what-it-reads"><tspan class="lk">ssh</tspan></a>, <a href="#what-it-reads"><tspan class="lk">sudo</tspan></a></text>
+  <rect class="box" x="10" y="155" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="179">Login screen</text><text class="line" x="22" y="200">GLPI, Grafana, Nextcloud</text>
+  <rect class="box" x="10" y="235" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="259">Single sign-on apps</text><text class="line" x="22" y="280"><a href="#examples"><tspan class="lk">OpenID Connect</tspan></a>, <a href="#examples"><tspan class="lk">SAML</tspan></a></text>
+  <rect class="box" x="10" y="335" width="220" height="60" rx="8"/>
+  <text class="name" x="22" y="359">Windows login</text><text class="line" x="22" y="380"><a href="#windows"><tspan class="lk">a domain-joined computer</tspan></a></text>
+
+  <!-- the middleman -->
+  <rect class="box" x="290" y="75" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="99"><a href="#linux-and-unix"><tspan class="lk">PAM</tspan></a> and <a href="#linux-and-unix"><tspan class="lk">NSS</tspan></a>, via <a href="#linux-and-unix"><tspan class="lk">SSSD</tspan></a></text><text class="line" x="302" y="120"><a href="#linux-and-unix"><tspan class="lk">caches users</tspan></a>, <a href="#linux-and-unix"><tspan class="lk">checks passwords</tspan></a> by <a href="#two-jobs"><tspan class="lk">bind</tspan></a></text>
+  <rect class="box" x="290" y="155" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="179">The application itself</text><text class="line" x="302" y="200"><a href="#applications"><tspan class="lk">search as service account</tspan></a>, <a href="#applications"><tspan class="lk">bind as user</tspan></a></text>
+  <rect class="box" x="290" y="235" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="259">Keycloak or another SSO server</text><text class="line" x="302" y="280"><a href="#examples"><tspan class="lk">the only one that talks LDAP</tspan></a></text>
+  <rect class="box" x="290" y="335" width="360" height="60" rx="8"/>
+  <text class="name" x="302" y="359"><a href="#windows"><tspan class="lk">Domain controller</tspan></a></text><text class="line" x="302" y="380"><a href="#windows"><tspan class="lk">Kerberos</tspan></a>, <a href="#windows"><tspan class="lk">Netlogon</tspan></a>, <a href="#windows"><tspan class="lk">group policy</tspan></a></text>
+
+  <!-- the directories -->
+  <rect class="dir" x="720" y="75" width="270" height="220" rx="8"/>
+  <text class="name" x="732" y="99">OpenLDAP</text>
+  <text class="line" x="732" y="120"><a href="#what-the-directory-must-hold"><tspan class="lk">users</tspan></a>, <a href="#what-the-directory-must-hold"><tspan class="lk">groups</tspan></a>,</text><text class="line" x="732" y="140"><a href="#what-the-directory-must-hold"><tspan class="lk">service accounts</tspan></a></text>
+  <rect class="box" x="720" y="335" width="270" height="60" rx="8"/>
+  <text class="name" x="732" y="359"><a href="#windows"><tspan class="lk">Active Directory</tspan></a></text><text class="line" x="732" y="380">not OpenLDAP</text>
+</svg></p>
 <h2 id="two-jobs">Two jobs</h2>
 <p>Every system that uses a directory asks it two different questions,
 and they travel by different paths.</p>
@@ -240,6 +306,24 @@ the server, reads users and checks passwords on their behalf.</p>
 <h2 id="linux-and-unix">Linux and Unix</h2>
 <p>Linux splits the two jobs between two library layers, and a local
 daemon answers both from the directory.</p>
+<p><strong>Why two layers.</strong> They answer different questions for
+different callers. NSS answers &quot;who is uid 1000?&quot; for every program, all
+the time: <code>ls -l</code> turns each file&#39;s owner number into a name,
+<code>ps</code> each process&#39;s. So it must be fast, and it holds no
+secrets. PAM answers &quot;is this really jdoe?&quot; only for the few programs
+that log someone in, and may ask for a password or a second factor. Kept
+apart, the two can come from different places: names from LDAP and
+passwords from Kerberos, or local accounts and LDAP side by side. Both
+came from Sun in the 1990s and every Unix and Linux system took them
+over.</p>
+<p><strong>Why one daemon.</strong> NSS and PAM modules are libraries
+loaded into each program that calls them. The early LDAP modules
+(<code>nss_ldap</code>) opened an LDAP connection inside every one of
+those processes: hundreds of connections, a boot that hung while the
+server was unreachable, and the service account&#39;s password readable by
+anything that loaded the module. SSSD and nslcd move that work into one
+daemon. The modules in each program only talk to it over a local socket;
+the daemon alone holds the connection, the password and the cache.</p>
 <table>
 <thead>
 <tr>

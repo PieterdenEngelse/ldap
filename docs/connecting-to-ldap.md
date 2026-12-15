@@ -23,6 +23,10 @@ The directory never sees the login screen or the web form. It sees LDAP requests
 
 Linux splits the two jobs between two library layers, and a local daemon answers both from the directory.
 
+**Why two layers.** They answer different questions for different callers. NSS answers "who is uid 1000?" for every program, all the time: `ls -l` turns each file's owner number into a name, `ps` each process's. So it must be fast, and it holds no secrets. PAM answers "is this really jdoe?" only for the few programs that log someone in, and may ask for a password or a second factor. Kept apart, the two can come from different places: names from LDAP and passwords from Kerberos, or local accounts and LDAP side by side. Both came from Sun in the 1990s and every Unix and Linux system took them over.
+
+**Why one daemon.** NSS and PAM modules are libraries loaded into each program that calls them. The early LDAP modules (`nss_ldap`) opened an LDAP connection inside every one of those processes: hundreds of connections, a boot that hung while the server was unreachable, and the service account's password readable by anything that loaded the module. SSSD and nslcd move that work into one daemon. The modules in each program only talk to it over a local socket; the daemon alone holds the connection, the password and the cache.
+
 | Layer | Job | Asks | Configured in |
 | --- | --- | --- | --- |
 | NSS (Name Service Switch) | identity: `getpwnam`, `getgrnam`, `id`, `ls -l` | `passwd: files sss` means local files first, then SSSD | `/etc/nsswitch.conf` |
