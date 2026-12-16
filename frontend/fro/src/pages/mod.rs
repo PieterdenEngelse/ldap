@@ -17,6 +17,8 @@ mod config_topic;
 mod connecting;
 mod diagram;
 mod distributed;
+mod ds389;
+mod ds389_diagram;
 mod gui;
 mod home;
 mod log;
@@ -43,7 +45,9 @@ pub use commands::{Commands, CommandsSide};
 pub use concept::Concept;
 pub use config::Config;
 pub use config_topic::ConfigTopic;
+pub use connecting::ConnectingPage;
 pub use distributed::DistributedDirectories;
+pub use ds389::Ds389;
 pub use gui::Gui;
 pub use home::Home;
 pub use log::{AppLog, Log};
@@ -58,7 +62,7 @@ pub use schema::Schema;
 pub use security::Security;
 pub use security_topic::SecurityTopic;
 pub use subpage::{
-    AuthenticationSub, AuthorisationSub, ConceptPerformance, DistributedTopic, HomeTopic,
-    PluginsTopic, TextFormatTopic,
+    AuthenticationSub, AuthorisationSub, ConceptPerformance, DistributedTopic, Ds389Topic,
+    HomeTopic, PluginsTopic, TextFormatTopic,
 };
 pub use text_format::TextFormat;

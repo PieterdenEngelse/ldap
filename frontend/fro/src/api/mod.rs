@@ -265,6 +265,37 @@ pub struct GuiProgram {
     pub runs_here: bool,
 }
 
+/// GET /api/ds389: the 389 DS server's systemd unit and its state.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct Ds389Server {
+    pub unit: Option<String>,
+    pub state: Option<String>,
+}
+
+pub async fn ds389_server() -> Result<Ds389Server, String> {
+    get_json("/api/ds389").await
+}
+
+/// POST /api/ds389/start: what happened, or why not.
+pub async fn ds389_start() -> Result<String, String> {
+    let path = "/api/ds389/start";
+    let res = reqwest::Client::new()
+        .post(api_url(path))
+        .header("X-Ldap-App", "run")
+        .send()
+        .await
+        .map_err(|e| format!("backend not reachable: {e}"))?;
+    let v: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("{path}: unreadable answer: {e}"))?;
+    match (v["started"].as_str(), v["error"].as_str()) {
+        (Some(p), _) => Ok(p.to_string()),
+        (_, Some(e)) => Err(e.to_string()),
+        _ => Err(format!("{path}: unexpected answer")),
+    }
+}
+
 pub async fn gui_list() -> Result<Vec<GuiProgram>, String> {
     get_json("/api/gui").await
 }

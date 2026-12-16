@@ -7,7 +7,14 @@ use dioxus::prelude::*;
 use dioxus_router::Link;
 
 /// Section, topic: parent label, title, one line on the subject.
-const PAGES: [(&str, &str, &str, &str, &str); 16] = [
+const PAGES: [(&str, &str, &str, &str, &str); 17] = [
+    (
+        "ds389",
+        "next-to-openldap",
+        "389 DS",
+        "Next to OpenLDAP",
+        "Running 389 DS and OpenLDAP at the same time, and how they can work together.",
+    ),
     (
         "authentication",
         "sasl",
@@ -136,6 +143,7 @@ fn parent(section: &str) -> Route {
         "home" => Route::Home {},
         "text-format" => Route::TextFormat {},
         "concept" => Route::Concept {},
+        "ds389" => Route::Ds389 {},
         _ => Route::Home {},
     }
 }
@@ -212,4 +220,10 @@ pub fn PluginsTopic(topic: String) -> Element {
 #[component]
 pub fn HomeTopic(topic: String) -> Element {
     rsx! { SubPage { section: "home", topic } }
+}
+
+/// /389-ds/:topic
+#[component]
+pub fn Ds389Topic(topic: String) -> Element {
+    rsx! { SubPage { section: "ds389", topic } }
 }

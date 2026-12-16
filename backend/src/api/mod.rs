@@ -26,6 +26,8 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/service/run/{id}", post(run_service))
         .route("/api/gui", get(gui_list))
         .route("/api/gui/start/{id}", post(gui_start))
+        .route("/api/ds389", get(ds389_server))
+        .route("/api/ds389/start", post(ds389_start))
         .route("/api/admin/config", get(admin_config))
         .route("/api/admin/monitor", get(admin_monitor))
         .route("/api/admin/schema", get(admin_schema))
@@ -165,6 +167,34 @@ async fn gui_start(headers: HeaderMap, Path(id): Path<String>) -> (StatusCode, J
     }
     match crate::gui::start(&id) {
         Ok(p) => (StatusCode::OK, Json(json!({ "started": p }))),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({ "error": e }))),
+    }
+}
+
+/// Whether a 389 DS server is on this machine, and its state.
+async fn ds389_server() -> Json<Value> {
+    Json(json!(crate::ds389::server()))
+}
+
+/// Start the 389 DS server (through a terminal that asks for the password).
+/// The same two guards as gui_start.
+async fn ds389_start(headers: HeaderMap) -> (StatusCode, Json<Value>) {
+    if headers.get("x-ldap-app").and_then(|v| v.to_str().ok()) != Some("run") {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "missing X-Ldap-App: run" })),
+        );
+    }
+    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
+        if !is_local_origin(origin) {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "error": format!("origin {origin} is not this machine") })),
+            );
+        }
+    }
+    match crate::ds389::start() {
+        Ok(m) => (StatusCode::OK, Json(json!({ "started": m }))),
         Err(e) => (StatusCode::NOT_FOUND, Json(json!({ "error": e }))),
     }
 }

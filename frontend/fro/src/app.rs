@@ -5,9 +5,10 @@
 use crate::components::Header;
 use crate::pages::{
     AppLog, AuthenticationSub, AuthorisationSub, Commands, CommandsSide, Concept,
-    ConceptPerformance, Config, ConfigTopic, DistributedDirectories, DistributedTopic, Gui, Home,
-    HomeTopic, Log, Monitor, MonitorTopic, ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound,
-    Plugins, PluginsTopic, Schema, Security, SecurityTopic, TextFormat, TextFormatTopic,
+    ConceptPerformance, Config, ConfigTopic, ConnectingPage, DistributedDirectories,
+    DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic, Log, Monitor, MonitorTopic,
+    ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, Schema, Security,
+    SecurityTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -20,6 +21,8 @@ pub enum Route {
         Home {},
         #[route("/home/:topic")]
         HomeTopic { topic: String },
+        #[route("/home/connecting/:page")]
+        ConnectingPage { page: String },
         #[route("/concept")]
         Concept {},
         #[route("/concept/text-format")]
@@ -48,6 +51,10 @@ pub enum Route {
         OpenLdap {},
         #[route("/openldap/:topic")]
         OpenLdapTopic { topic: String },
+        #[route("/389-ds")]
+        Ds389 {},
+        #[route("/389-ds/:topic")]
+        Ds389Topic { topic: String },
         #[route("/plugins")]
         Plugins {},
         #[route("/plugins/:topic")]
