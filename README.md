@@ -145,7 +145,11 @@ not root; for every user on a machine, use a package.
 
 ### Install on Windows
 
-Run `ldap-<version>-x64.msi` as an administrator. It installs to
+**Download: [ldap-0.1.0-x64.msi](https://github.com/PieterdenEngelse/ldap/releases/download/v0.1.0/ldap-0.1.0-x64.msi)**
+(Windows 10, 11 and Server, 64-bit; newer versions on the
+[Releases](https://github.com/PieterdenEngelse/ldap/releases) page).
+
+Run the MSI as an administrator. It installs to
 `C:\Program Files\ldap\`, starts the app right away, and from then on
 starts it for every user at logon, without a window. Open the page with
 **Start → ldap → LDAP**, or go to <http://127.0.0.1:3300>.
@@ -153,7 +157,9 @@ starts it for every user at logon, without a window. Open the page with
 The MSI is not code-signed yet, so SmartScreen warns: choose **More info →
 Run anyway**. Upgrade: run the newer MSI. Remove: **Settings → Apps → ldap**.
 
-Without installing: unzip `ldap-<version>-windows-x64.zip` anywhere and start
+Without installing: unzip
+[ldap-0.1.0-windows-x64.zip](https://github.com/PieterdenEngelse/ldap/releases/download/v0.1.0/ldap-0.1.0-windows-x64.zip)
+anywhere and start
 `ldap-backend.exe`; `LDAP.url` opens the page. To start it at logon, put a
 shortcut to `ldap-backend.exe` in `shell:startup`.
 
