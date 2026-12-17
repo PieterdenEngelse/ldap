@@ -67,6 +67,12 @@ function Servers-Up {
     Check 'OpenDJ holds dc=example,dc=com with the example entries' { (Ldap-Search 'dc=example,dc=com') -ge 20 }
     Check 'phpLDAPadmin service running, on 127.0.0.1 only' { (Get-Service 'ldap-phpldapadmin').Status -eq 'Running' -and ((Listening 8090) -join ',') -eq '127.0.0.1' }
     Check 'phpLDAPadmin: admin logs in' { Pla-Login }
+    # The app the installer started reads the machine settings: StartTLS with
+    # the installer's certificate, checked - the status light's Encryption.
+    Check 'the app reaches OpenDJ with StartTLS, certificate checked' {
+        $e = (Invoke-RestMethod 'http://127.0.0.1:3300/api/status').checks | Where-Object { $_.name -eq 'Encryption' }
+        $e.state -eq 'ok' -and $e.detail -match 'starttls'
+    }
 }
 
 # GetValue, not Get-ItemProperty: one malformed entry of another program makes that throw.
@@ -93,7 +99,8 @@ Check 'desktop programs in place' { (Test-Path (Comp 'studio\ApacheDirectoryStud
 Check 'Studio runs on the Java beside it' { (Get-Content (Comp 'studio\ApacheDirectoryStudio.ini')) -contains (Comp 'jre\bin\javaw.exe') }
 Check 'machine settings name the servers and tools' {
     $e = Get-Content "$data\env"
-    ($e -contains 'LDAP_APP_BASE_DN=dc=example,dc=com') -and ($e -contains 'LDAP_APP_PHPLDAPADMIN_URL=http://127.0.0.1:8090/') -and
+    ($e -contains 'LDAP_APP_BASE_DN=dc=example,dc=com') -and ($e -contains 'LDAP_APP_STARTTLS=1') -and
+        ($e -contains "LDAP_APP_CA_FILE=$data\opendj-cert.pem") -and ($e -contains 'LDAP_APP_PHPLDAPADMIN_URL=http://127.0.0.1:8090/') -and
         ($e -contains "LDAP_APP_TOOLS_PATH=$(Comp 'studio');$(Comp 'jxplorer');$(Comp 'ldapadmin')")
 }
 Check 'machine settings readable by users, without a password' { ((Get-Acl "$data\env").Access | Where-Object { $_.IdentityReference -eq 'BUILTIN\Users' }) -and -not (Select-String "$data\env" -Pattern '^[A-Z_]*PASSWORD[A-Z_]*=' -CaseSensitive -Quiet) }

@@ -106,7 +106,7 @@ checksum:
 
 | box | what you get |
 |---|---|
-| OpenDJ directory server | an LDAP server on `ldap://127.0.0.1:389` (loopback only), service *OpenDJ Server*, with `dc=example,dc=com` and 20 example entries; the user `uid=admin,dc=example,dc=com` has every right on it. Java 21 included |
+| OpenDJ directory server | an LDAP server on `ldap://127.0.0.1:389` (loopback only), service *OpenDJ Server*, with `dc=example,dc=com` and 20 example entries; the user `uid=admin,dc=example,dc=com` has every right on it. StartTLS on, with a certificate for localhost the installer makes; the app uses it and checks the certificate (public half in `%ProgramData%\ldap\opendj-cert.pem`). Java 21 included |
 | phpLDAPadmin | the web page `http://127.0.0.1:8090/` (service *ldap-phpldapadmin*); log in as `admin`. PHP 8.4 included |
 | Apache Directory Studio | the desktop LDAP browser and editor |
 | JXplorer and LDAP Admin | two small desktop LDAP browsers |

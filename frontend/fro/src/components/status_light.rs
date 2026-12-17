@@ -116,7 +116,7 @@ pub fn StatusLight() -> Element {
                     Legend { colour: PURPLE, pulse: true, name: "Purple, pulsing", text: "the first check has not answered yet." }
                     Legend { colour: GREEN, pulse: false, log: "healthy", name: "Green", text: "every check passed." }
                     Legend { colour: YELLOW, pulse: false, log: "degraded", name: "Yellow", text: "the server answers, but something is off: slow (over 500 ms), no tree, its schema unreadable, or an encrypted connection whose certificate is not checked." }
-                    Legend { colour: RED, pulse: false, log: "unhealthy", name: "Red", text: "the server cannot be reached or read, the app itself is not answering, or the app's connection to the directory is unencrypted." }
+                    Legend { colour: RED, pulse: false, log: "unhealthy", name: "Red", text: "the server cannot be reached or read, the app itself is not answering, or the app's connection to the directory is unencrypted on its way to another machine." }
                 }
             }
         }

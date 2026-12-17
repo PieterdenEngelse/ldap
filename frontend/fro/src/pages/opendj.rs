@@ -79,11 +79,15 @@ fn ThisPc(installed: api::Installed, windows: bool) -> Element {
                             Row { k: "Admin", v: format!("uid=admin,{base}: every right on the data (an ACI on the base)") }
                             Row { k: "Root", v: "cn=Directory Manager: the data and OpenDJ's own configuration; for emergencies".to_string() }
                             Row { k: "Passwords", v: format!("{credentials}: OPENDJ_ADMIN_PASSWORD and OPENDJ_ROOT_PASSWORD. Only administrators can read it: open it from Notepad started as administrator.") }
+                            Row {
+                                k: "Encryption",
+                                v: r"StartTLS on port 389, with a certificate for localhost and 127.0.0.1 the installer made (valid 20 years). The app uses it and checks the certificate against its public half, C:\ProgramData\ldap\opendj-cert.pem. Plain LDAP still works, on this PC only.".to_string(),
+                            }
                             Row { k: "Example data", v: format!("ou=People,{base}: 20 people, uid=user.0 to user.19, made by OpenDJ's setup") }
                         }
                     }
                     p { class: INFO_PARA_CLASS,
-                        "The app uses it already: the installer wrote its address and base DN to the machine-wide settings file, which the app reads after your own. The app reads it anonymously, as every client may until it logs in."
+                        "The app uses it already: the installer wrote its address, its base DN and the StartTLS settings to the machine-wide settings file, which the app reads after your own. The app reads it anonymously, as every client may until it logs in."
                     }
                 } else {
                     p { class: INFO_PARA_CLASS,

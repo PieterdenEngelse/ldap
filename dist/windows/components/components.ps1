@@ -355,6 +355,49 @@ function Set-OpenDJJava {
     Write-Utf8 $jp "$jt`r`ndefault.java-home=$Jre`r`n"
 }
 
+# StartTLS on the LDAP port, with a certificate for localhost, 127.0.0.1
+# and ::1 that this script makes (20 years, never in a Windows store), so
+# the app's connection is encrypted and its certificate checked: the app
+# gets the public half, $CertPem, as LDAP_APP_CA_FILE (Step-Connect). It
+# goes in OpenDJ's own disabled PKCS12 key manager (config\keystore.p12,
+# pin in config\keystore.pin - the folder is admins-only), switched on
+# with dsconfig over the admin port. Plain LDAP keeps working: StartTLS
+# is offered, not required (phpLDAPadmin and Studio's "No encryption" use
+# it, all on 127.0.0.1). Once: an instance with StartTLS on is kept.
+$CertPem = Join-Path $Data 'opendj-cert.pem'
+function Set-OpenDJTls([string] $service) {
+    $cfg = Join-Path $OpenDJ 'config'
+    $on = Select-String (Join-Path $cfg 'config.ldif') -Pattern '^ds-cfg-allow-start-tls: true' -Quiet
+    if ($on -and (Test-Path $CertPem) -and (Test-Path (Join-Path $cfg 'keystore.p12'))) {
+        Log 'OpenDJ: StartTLS already on - kept'
+        return
+    }
+    $pin = New-Password
+    $cert = New-SelfSignedCertificate -Subject 'CN=localhost' -FriendlyName 'ldap-tls' `
+        -TextExtension @('2.5.29.17={text}DNS=localhost&IPAddress=127.0.0.1&IPAddress=::1', '2.5.29.37={text}1.3.6.1.5.5.7.3.1') `
+        -KeyAlgorithm RSA -KeyLength 2048 -KeyUsage DigitalSignature, KeyEncipherment -KeyExportPolicy Exportable `
+        -NotAfter (Get-Date).AddYears(20) -CertStoreLocation Cert:\LocalMachine\My
+    try {
+        Export-PfxCertificate -Cert $cert -FilePath (Join-Path $cfg 'keystore.p12') -CryptoAlgorithmOption TripleDES_SHA1 `
+            -Password (ConvertTo-SecureString $pin -AsPlainText -Force) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $cfg 'keystore.pin'), $pin)
+        $b64 = [Convert]::ToBase64String($cert.RawData, 'InsertLineBreaks') -replace "`r`n", "`n"
+        Write-Utf8 $CertPem "-----BEGIN CERTIFICATE-----`n$b64`n-----END CERTIFICATE-----`n"
+    } finally {
+        Remove-Item "Cert:\LocalMachine\My\$($cert.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
+    }
+    $pw = (Read-Credentials).OPENDJ_ROOT_PASSWORD
+    $conn = @('-h', '127.0.0.1', '-p', "$AdminPort", '-D', $RootDN, '-w', $pw, '-X', '-n')
+    $ds = Join-Path $OpenDJ 'bat\dsconfig.bat'
+    Exec $ds (@('set-key-manager-provider-prop', '--provider-name', 'PKCS12', '--set', 'enabled:true') + $conn) -Secret @($pw) | Out-Null
+    Exec $ds (@('set-connection-handler-prop', '--handler-name', 'LDAP Connection Handler',
+        '--set', 'allow-start-tls:true', '--set', 'key-manager-provider:PKCS12') + $conn) -Secret @($pw) | Out-Null
+    # The handler takes its new key manager at a restart.
+    Restart-Service $service
+    Wait-Port $LdapPort 120
+    Log "OpenDJ: StartTLS on, certificate for localhost and 127.0.0.1 until $($cert.NotAfter.ToString('yyyy-MM-dd')); public half in $CertPem"
+}
+
 function Step-OpenDJService {
     Set-OpenDJJava
     $svc = Get-OpenDJService
@@ -371,6 +414,7 @@ function Step-OpenDJService {
     }
     Wait-Port $LdapPort 120
     Set-OpenDJAdmin
+    Set-OpenDJTls $svc.Name
     Remove-Item (Join-Path $OpenDJ '.created-by-this-install') -ErrorAction SilentlyContinue
     Log "OpenDJ running as service '$($svc.Name)' on 127.0.0.1:$LdapPort"
 }
@@ -494,7 +538,12 @@ start "" "%~dp0..\jre\bin\javaw.exe" -classpath ".;jars/*" -Dfile.encoding=utf-8
 # for every user (envfile.rs reads it after the user's own file).
 function Step-Connect {
     $lines = @()
-    if (Get-OpenDJService) { $lines += "LDAP_APP_URL=ldap://127.0.0.1:$LdapPort"; $lines += "LDAP_APP_BASE_DN=$BaseDN" }
+    if (Get-OpenDJService) {
+        $lines += "LDAP_APP_URL=ldap://127.0.0.1:$LdapPort"
+        $lines += "LDAP_APP_BASE_DN=$BaseDN"
+        # Encrypted and the certificate checked: the Encryption status check is green.
+        if (Test-Path $CertPem) { $lines += 'LDAP_APP_STARTTLS=1'; $lines += "LDAP_APP_CA_FILE=$CertPem" }
+    }
     if (Test-ServiceExists $PlaService) { $lines += "LDAP_APP_PHPLDAPADMIN_URL=http://127.0.0.1:$PlaPort/" }
     $tools = @()
     foreach ($t in 'studio', 'jxplorer', 'ldapadmin') { $d = Join-Path $Here $t; if (Test-Path $d) { $tools += $d } }
@@ -533,6 +582,7 @@ function Remove-Feature([string] $f, [bool] $fresh) {
             }
             if ($fresh -and (Test-Path (Join-Path $OpenDJ '.created-by-this-install'))) {
                 Remove-Folder $OpenDJ
+                Remove-Item $CertPem -ErrorAction SilentlyContinue
             } elseif (Test-Path $OpenDJ) {
                 Log "kept $OpenDJ - OpenDJ with its directory data. Delete it by hand to drop them."
             }
