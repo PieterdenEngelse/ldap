@@ -50,7 +50,7 @@ wineserver -k; sleep 1
 echo "== msi"
 check "installs" wine msiexec /i "$out/ldap-$v-x64.msi" /qn
 check "files in Program Files\\ldap" test -f "$pf/ldap-backend.exe" -a -f "$pf/web/index.html"
-check "Run value starts it at logon" sh -c "wine reg query '$run_key' /v ldap 2>/dev/null | grep -q 'ldap-backend.exe'"
+check "Run value starts it at logon, without opening the page" sh -c "wine reg query '$run_key' /v ldap 2>/dev/null | tr -d '\r' | grep -q 'ldap-backend.exe\" serve\$'"
 check "started after install" serving
 check "upgrades to $up (running copy stopped first)" wine msiexec /i "$out/ldap-$up-x64.msi" /qn
 check "serving after the upgrade" serving

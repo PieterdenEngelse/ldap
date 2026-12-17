@@ -37,7 +37,7 @@
       </Component>
       <Component Id="c_run" Guid="*" Win64="yes">
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run"
-                       Name="ldap" Type="string" Value="&quot;[INSTALLFOLDER]ldap-backend.exe&quot;" KeyPath="yes" />
+                       Name="ldap" Type="string" Value="&quot;[INSTALLFOLDER]ldap-backend.exe&quot; serve" KeyPath="yes" />
       </Component>
       <Component Id="c_doc" Guid="*" Win64="yes">
         <File Id="f_doc" Source="docs/install.md" Name="install.md" KeyPath="yes" />
@@ -53,7 +53,11 @@
          would end in "reboot to finish". Stop the installing user's copy
          first; other users' copies end at their logoff. After the install,
          start it for the installing user, so the page works without
-         logging off. -->
+         logging off. Installed by hand (full UI: double-clicked) it also
+         opens the page (StartAppOpen, `serve` with the open flag), so the
+         user sees that something happened; a silent install (/qn, /qb)
+         opens no browser. The Run value says `serve`: the exe with no
+         argument opens the page too, which nobody wants at every logon. -->
     <!-- wixl has no Directory-based custom action: the exe's path goes in
          a property first (type 51), then runs from it (type 50). -->
     <CustomAction Id="SetTaskkill" Property="TASKKILL" Value="[SystemFolder]taskkill.exe" />
@@ -61,10 +65,13 @@
                   Execute="immediate" Return="ignore" />
     <CustomAction Id="StartApp" FileKey="f_exe" ExeCommand="serve"
                   Execute="immediate" Return="asyncNoWait" />
+    <CustomAction Id="StartAppOpen" FileKey="f_exe" ExeCommand="serve --open"
+                  Execute="immediate" Return="asyncNoWait" />
     <InstallExecuteSequence>
       <Custom Action="SetTaskkill" Before="StopApp" />
       <Custom Action="StopApp" Before="InstallValidate" />
-      <Custom Action="StartApp" After="InstallFinalize">NOT REMOVE</Custom>
+      <Custom Action="StartApp" After="InstallFinalize">NOT REMOVE AND UILevel &lt; 4</Custom>
+      <Custom Action="StartAppOpen" After="StartApp">NOT REMOVE AND UILevel &gt;= 4</Custom>
     </InstallExecuteSequence>
 
     <Feature Id="Main" Level="1">

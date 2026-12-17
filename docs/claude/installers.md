@@ -23,6 +23,14 @@ service:
   The binary is `windows_subsystem = "windows"` (no console window at
   logon); main.rs attaches to the parent console for subcommands and logs
   to `%LOCALAPPDATA%\ldap\logs\backend.log` when it has none.
+- Windows, opening the page: with no argument (double-click, a Start menu
+  shortcut) or `serve --open`, the exe opens the browser once listening;
+  if the port is taken by a copy of this app (its `/` has
+  `<title>LDAP</title>`), it opens that one's page and exits 0 instead of
+  failing invisibly. The Run value and the zip test say `serve`, so logon
+  opens nothing. The MSI runs `serve --open` after a full-UI install
+  (UILevel >= 4) and `serve` after a silent one, so `/qn` under Wine never
+  launches a browser. Not on Linux: units start the exe with no argument.
 
 The unit name stays `ldap.service`: service.rs drives it from the Home page.
 
