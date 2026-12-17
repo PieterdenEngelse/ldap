@@ -183,10 +183,10 @@ not root; for every user on a machine, use a package.
 (the latest release; Windows 10, 11 and Server, 64-bit. Every version is on
 the [Releases](https://github.com/PieterdenEngelse/ldap/releases) page).
 
-Run the MSI as an administrator. It installs to
-`C:\Program Files\ldap\`, starts the app and opens its page in your
-browser, and from then on starts it for every user at logon, without a
-window. The app has no window of its own: it runs in the background and
+Run the MSI as an administrator. Its wizard asks where to install
+(`C:\Program Files\ldap\` unless you change it) and shows each step as it
+happens. It starts the app and opens its page in your browser, and from
+then on starts it for every user at logon, without a window. The app has no window of its own: it runs in the background and
 you use it in the browser. Open the page again with **Start → ldap → LDAP**,
 by starting `ldap-backend.exe` (it opens the page of the copy already
 running), or go to <http://127.0.0.1:3300>.

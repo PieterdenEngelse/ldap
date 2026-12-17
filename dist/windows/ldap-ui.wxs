@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The setup wizard: WixUI_InstallDir's flow without its licence page, and
+  with a progress page that says what is happening, not only a bar.
+
+    install:  Welcome > Folder (Change...) > Ready > progress > Finish
+    again:    Maintenance > Repair / Remove > Ready > progress > Finish
+
+  The progress page lists the steps setup takes, then shows the step it is
+  on (ActionText: the ProgressText lines below) and the item it is on
+  (ActionData: each file copied with its folder and size, each registry
+  value with its data). Finish says where it went and how to use it.
+  Silent installs (/qn) skip all of this.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- Finish page text. Set after the wizard's pages (see the sequence
+         below), so it has the folder the user chose. -->
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Sequence="ui" Before="DetailProgressDlg"
+                 Condition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot;"
+                 Value="ldap is in [INSTALLFOLDER] and running; your browser opens its page, http://127.0.0.1:3300. It starts at every logon, without a window. Open the page again: Start &gt; ldap &gt; LDAP. Settings: %APPDATA%\ldap\env" />
+
+    <UI Id="LdapUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="InstallDir" />
+
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <!-- One line per step on the progress page. Template: the detail
+           line under it ([1], [9], [6]: file, folder, size; registry:
+           key, name, value). -->
+      <ProgressText Action="StopApp" Message="Stopping ldap if it is running, so its files can be replaced" />
+      <ProgressText Action="RemoveExistingProducts" Message="Removing the earlier version of ldap" />
+      <ProgressText Action="CreateFolders" Message="Creating the folder (Program Files' access rights)" Template="[1]" />
+      <ProgressText Action="InstallFiles" Message="Copying the program and its web page" Template="[9][1]   ([6] bytes)" />
+      <ProgressText Action="RemoveFiles" Message="Removing files" Template="[9][1]" />
+      <ProgressText Action="WriteRegistryValues" Message="Registering ldap to start at every logon" Template="HKLM\[1]   [2] = [3]" />
+      <ProgressText Action="RemoveRegistryValues" Message="Removing ldap's registry values" Template="HKLM\[1]   [2]" />
+      <ProgressText Action="StartApp" Message="Starting ldap" />
+      <ProgressText Action="StartAppOpen" Message="Starting ldap and opening http://127.0.0.1:3300 in your browser" />
+
+      <Dialog Id="DetailProgressDlg" Width="370" Height="270" Title="!(loc.ProgressDlg_Title)" Modeless="yes">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.ProgressDlgBannerBitmap)" />
+        <Control Id="TitleInstalling" Type="Text" X="20" Y="15" Width="330" Height="15" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\WixUI_Font_Title}Installing ldap" ShowCondition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot; AND WixUI_InstallMode &lt;&gt; &quot;Repair&quot;" />
+        <Control Id="TitleRepairing" Type="Text" X="20" Y="15" Width="330" Height="15" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\WixUI_Font_Title}Repairing ldap" ShowCondition="WixUI_InstallMode = &quot;Repair&quot;" />
+        <Control Id="TitleRemoving" Type="Text" X="20" Y="15" Width="330" Height="15" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\WixUI_Font_Title}Removing ldap" ShowCondition="WixUI_InstallMode = &quot;Remove&quot;" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <Control Id="StepsInstall" Type="Text" X="20" Y="52" Width="330" Height="92" NoPrefix="yes" Hidden="yes"
+                 ShowCondition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot;"
+                 Text="Setup does this, in order:&#xD;&#xA;1. Stops ldap if it is running, so its files can be replaced&#xD;&#xA;2. Removes an earlier version of ldap, if there is one&#xD;&#xA;3. Copies ldap-backend.exe and its web page to [INSTALLFOLDER]&#xD;&#xA;4. Registers ldap to start at every user's logon, without a window&#xD;&#xA;5. Adds Start &gt; ldap &gt; LDAP, a link to the page&#xD;&#xA;6. Starts ldap and opens http://127.0.0.1:3300 in your browser" />
+        <Control Id="StepsRemove" Type="Text" X="20" Y="52" Width="330" Height="92" NoPrefix="yes" Hidden="yes"
+                 ShowCondition="WixUI_InstallMode = &quot;Remove&quot;"
+                 Text="Setup does this, in order:&#xD;&#xA;1. Stops your running ldap (other users' copies end when they log off)&#xD;&#xA;2. Removes the logon entry and Start &gt; ldap&#xD;&#xA;3. Deletes [INSTALLFOLDER]&#xD;&#xA;&#xD;&#xA;Each user's settings (%APPDATA%\ldap\env) and logs stay." />
+
+        <Control Id="NowLabel" Type="Text" X="20" Y="152" Width="40" Height="12" NoPrefix="yes" Text="Now:" />
+        <Control Id="ActionText" Type="Text" X="60" Y="152" Width="290" Height="12" NoPrefix="yes">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="ActionData" Type="Text" X="60" Y="166" Width="290" Height="24" NoPrefix="yes">
+          <Subscribe Event="ActionData" Attribute="Text" />
+        </Control>
+        <Control Id="ProgressBar" Type="ProgressBar" X="20" Y="198" Width="330" Height="12" ProgressBlocks="yes" Text="!(loc.ProgressDlgProgressBar)">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Disabled="yes" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Disabled="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath_$(sys.BUILDARCHSHORT)" Order="3" Condition="NOT WIXUI_DONTVALIDATEPATH" />
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Order="4" Condition="NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID&lt;&gt;&quot;1&quot;" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="WixUIValidatePath_$(sys.BUILDARCHSHORT)" Order="2" Condition="NOT WIXUI_DONTVALIDATEPATH" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SpawnDialog" Value="InvalidDirDlg" Order="3" Condition="NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID&lt;&gt;&quot;1&quot;" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="4" Condition="WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID=&quot;1&quot;" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2" />
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+
+      <!-- Chained back from ExecuteAction, so all of it comes after the
+           wizard's pages (Welcome / Maintenance, each running the whole
+           wizard as one step, sit just before ProgressDlg): ProgressDlg,
+           which WixUI_Common pulls in, moved first and never shown; the
+           Finish text; this progress page. Naming WelcomeDlg here instead
+           would pull in WixUI_Minimal and WixUI_Advanced (duplicate ids). -->
+      <InstallUISequence>
+        <Show Dialog="DetailProgressDlg" Before="ExecuteAction" />
+        <Show Dialog="override ProgressDlg" Before="SetWIXUI_EXITDIALOGOPTIONALTEXT" Condition="0" />
+      </InstallUISequence>
+    </UI>
+
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

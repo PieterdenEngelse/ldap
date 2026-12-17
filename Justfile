@@ -220,34 +220,30 @@ dist-linux release="1": dist-stage-linux
     fi
     ls -l dist/out
 
-# The Windows MSI and zip into dist/out. The MSI is built here on Linux by
-# wixl. `version` overrides the MSI's ProductVersion only (for testing an
-# upgrade); the program inside is the same.
+# The Windows zip into dist/out. The MSI is made from this zip on Windows
+# (scripts\build-msi.ps1, WiX v5): its setup wizard needs dialogs, which
+# wixl cannot make.
 #
-# Build the Windows MSI and zip into dist/out.
-dist-windows version="":
+# Build the Windows zip into dist/out (the MSI: scripts\build-msi.ps1 on Windows).
+dist-windows:
     #!/usr/bin/env bash
     set -euo pipefail
-    v="{{version}}"; [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
     nix build .#ldap-app-windows -o result-windows
     nix build .#ldap-app-ui -o result-ui
-    rm -rf dist/stage/windows && mkdir -p dist/stage/windows dist/gen dist/out
+    rm -rf dist/stage/windows && mkdir -p dist/stage/windows dist/out
     install -m644 result-windows/bin/ldap-backend.exe dist/stage/windows/ldap-backend.exe
     cp -rL result-ui dist/stage/windows/web && chmod -R u+w dist/stage/windows/web
-    python3 scripts/wix-tree.py dist/stage/windows/web WEBFOLDER WebFiles > dist/gen/wix-web.wxs
-    wixl -a x64 -D Version=$v -o dist/out/ldap-$v-x64.msi dist/windows/ldap.wxs dist/gen/wix-web.wxs
     # The zip, for running without installing: unzip anywhere, start
-    # ldap-backend.exe (docs/install.md).
+    # ldap-backend.exe (docs/install.md). Also the MSI's input.
     z=$PWD/dist/out/ldap-$v-windows-x64.zip; rm -f "$z"
     (cd dist/stage/windows && zip -qr "$z" ldap-backend.exe web) && zip -qj "$z" docs/install.md dist/windows/LDAP.url
-    # The same two under names without a version, for the README's links
+    # The same under a name without a version, for the README's link
     # (github.com/…/releases/latest/download/<name> needs a name that is
-    # the same in every release). Not for a test build with its own version.
-    if [ -z "{{version}}" ]; then
-        cp dist/out/ldap-$v-x64.msi dist/out/ldap-x64.msi
-        cp dist/out/ldap-$v-windows-x64.zip dist/out/ldap-windows-x64.zip
-    fi
+    # the same in every release). build-msi.ps1 does the same for the MSI.
+    cp "$z" dist/out/ldap-windows-x64.zip
     ls -l dist/out/ldap-*
+    echo "next, on Windows: scripts\\build-msi.ps1 (reads $z)"
 
 # Install tests in containers with systemd and a real user manager (Debian,
 # Ubuntu, Fedora, openSUSE, Arch, the tarball). Rootless podman; images
@@ -266,7 +262,8 @@ test-nixos:
     nix build .#checks.x86_64-linux.nixos-module .#checks.x86_64-linux.nixos-module-refuses-password -L --no-link --max-jobs 1
 
 # The zip and the MSI (install, upgrade to patch+1, uninstall) under Wine.
-# Wine is not Windows. App on :3394.
+# Wine is not Windows. App on :3394. The two MSIs come from Windows, built
+# from this zip: scripts\build-msi.ps1, and with -Version <patch+1>.
 #
 # Test the Windows installers under Wine.
 test-windows:
@@ -274,14 +271,48 @@ test-windows:
     set -euo pipefail
     v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
     up=${v%.*}.$(( ${v##*.} + 1 ))
-    just dist-windows "$up" && just dist-windows
+    just dist-windows
+    for m in ldap-$v-x64.msi ldap-$up-x64.msi; do
+        [ dist/out/$m -nt dist/out/ldap-$v-windows-x64.zip ] || {
+            echo "dist/out/$m missing or older than the zip: on Windows run scripts\\build-msi.ps1 and scripts\\build-msi.ps1 -Version $up, copy both here" >&2
+            exit 1
+        }
+    done
     LDAP_UPGRADE_VERSION=$up nix shell --inputs-from . nixpkgs#wineWow64Packages.stable nixpkgs#unzip nixpkgs#curl \
         --command scripts/test-windows.sh
-    rm -f dist/out/ldap-$up-*
 
-# Every installer, with SHA256SUMS, into dist/out.
+# Every installer, with SHA256SUMS, into dist/out - but the MSI, which
+# scripts\build-msi.ps1 adds on Windows (to SHA256SUMS too).
 dist: dist-linux dist-windows
     cd dist/out && rm -f SHA256SUMS && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+# A release is two halves on one GitHub release: push the tag v<version>
+# and the `windows` workflow attaches the zip and the MSI (it builds the
+# MSI on Windows); this attaches the Linux packages, built and signed here
+# (the signing key stays on this machine). Either one makes the release, as
+# a draft, if it is not there yet; each merges its own files into the
+# release's SHA256SUMS. Publish the draft on GitHub once both are on it.
+#
+# Attach the Linux packages to the GitHub release of this version.
+release-linux: dist-linux
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1); tag=v$v
+    git ls-remote --exit-code --tags origin "$tag" >/dev/null || { echo "push the tag first: git tag $tag && git push origin $tag" >&2; exit 1; }
+    cd dist/out
+    files=(ldap-app_$v-1_amd64.deb ldap-app_amd64.deb ldap-app-$v-1.x86_64.rpm ldap-app.x86_64.rpm
+           ldap-app-$v-1-x86_64.pkg.tar.zst ldap-app-x86_64.pkg.tar.zst
+           ldap-app-$v-x86_64-linux.tar.gz ldap-app-x86_64-linux.tar.gz ldap-app.asc)
+    gh release view "$tag" >/dev/null 2>&1 ||
+        gh release create "$tag" --draft --verify-tag --title "ldap $v" \
+            --notes "Linux packages attached by just release-linux; the windows workflow attaches the Windows files."
+    # Keep the other lines (the Windows files'), replace these files' own.
+    gh release download "$tag" --pattern SHA256SUMS --output old-sums --clobber 2>/dev/null || : > old-sums
+    { awk 'NR == FNR { mine[$0]; next } !($2 in mine)' <(printf '%s\n' "${files[@]}") old-sums
+      sha256sum "${files[@]}"; } | sort -k2 > SHA256SUMS
+    rm old-sums
+    gh release upload "$tag" "${files[@]}" SHA256SUMS --clobber
+    echo "attached; publish on GitHub once the windows workflow has attached its files too"
 
 clean:
     cargo clean

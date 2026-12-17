@@ -5,7 +5,8 @@
 # value, started after install), upgrade to a higher version, uninstall.
 # Wine is not Windows; this catches a broken build or MSI, not everything.
 #
-#   just test-windows     (builds both MSIs first, runs this under Wine)
+#   just test-windows     (the zip, then this under Wine; both MSIs built on
+#                          Windows first, see the recipe)
 #
 # The app listens on 127.0.0.1:3394 - never 3300, this box's own copy.
 set -euo pipefail
