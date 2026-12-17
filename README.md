@@ -107,6 +107,28 @@ services.ldap-app.settings = {             # optional; nothing secret
 };
 ```
 
+Two things to check in your own files:
+
+- `inputs.ldap…` works in your configuration only if your `flake.nix` passes
+  its inputs to it. Most starters do; if yours does not, add `inputs@` and
+  `specialArgs`:
+
+  ```nix
+  outputs = inputs@{ self, nixpkgs, ... }: {
+    nixosConfigurations.<hostname> = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      specialArgs = { inherit inputs; };
+      modules = [ ./configuration.nix ];
+    };
+  };
+  ```
+
+  Without it, the rebuild stops with `undefined variable 'inputs'`. And the
+  file using it takes it as an argument: `{ config, pkgs, inputs, ... }:`.
+- If your configuration already has an `imports = [ … ];`, add the module to
+  that list instead of writing a second `imports` line, e.g.
+  `imports = [ ./hardware-configuration.nix inputs.ldap.nixosModules.default ];`.
+
 Run `sudo nixos-rebuild switch`. Every user's systemd then starts
 `ldap.service` at login. The first build compiles the app from source, which
 takes several minutes. `settings` refuses any name containing `PASSWORD` or
@@ -124,6 +146,10 @@ inputs.ldap.url = "github:PieterdenEngelse/ldap";
 imports = [ inputs.ldap.homeManagerModules.default ];
 services.ldap-app.enable = true;           # same options as on NixOS
 ```
+
+The same two checks apply; for Home Manager the inputs are passed with
+`extraSpecialArgs = { inherit inputs; };` in
+`home-manager.lib.homeManagerConfiguration`.
 
 `home-manager switch` installs it and starts `ldap.service` for you. Works
 on NixOS and on any distribution with Nix.
