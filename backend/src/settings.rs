@@ -78,6 +78,11 @@ pub const SETTINGS: &[Setting] = &[
         help: "The systemd unit running slapd, for the Monitor page's service and log. Unset: the first of slapd.service and openldap.service that exists.",
     },
     Setting {
+        name: "LDAP_APP_DS389_UNIT",
+        default: None,
+        help: "The systemd system unit running 389 DS, for the 389 DS page's server link. Unset: the first that exists of dirsrv@*.service (a package install), podman-ds389.service and podman-dirsrv.service (containers).",
+    },
+    Setting {
         name: "LDAP_APP_REPO_DIR",
         // The checkout the binary was built from - where `just deploy` runs.
         default: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/..")),
@@ -92,6 +97,16 @@ pub const SETTINGS: &[Setting] = &[
         name: "LDAP_APP_LAM_URL",
         default: None,
         help: "Where LDAP Account Manager is served, e.g. http://localhost/lam. Set: the GUI page links its name there. Unset: no link.",
+    },
+    Setting {
+        name: "LDAP_APP_DS389_CONSOLE_URL",
+        default: None,
+        help: "Where the 389 DS web console is served: Cockpit's address plus /389-console, e.g. https://localhost:9090/389-console. Set: the GUI page links its name there. Unset: no link.",
+    },
+    Setting {
+        name: "LDAP_APP_COCKPIT_URL",
+        default: None,
+        help: "Where Cockpit is served, e.g. https://localhost:9090. Set: the GUI page links its name there. Unset: no link.",
     },
 ];
 

@@ -270,6 +270,17 @@ pub struct GuiProgram {
 pub struct Ds389Server {
     pub unit: Option<String>,
     pub state: Option<String>,
+    /// None: no console address set, or an older backend.
+    #[serde(default)]
+    pub console: Option<Ds389Console>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct Ds389Console {
+    pub url: Option<String>,
+    /// Something accepts connections at the address.
+    #[serde(default)]
+    pub up: bool,
 }
 
 pub async fn ds389_server() -> Result<Ds389Server, String> {

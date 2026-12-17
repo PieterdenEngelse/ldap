@@ -7,7 +7,21 @@ use dioxus::prelude::*;
 use dioxus_router::Link;
 
 /// Section, topic: parent label, title, one line on the subject.
-const PAGES: [(&str, &str, &str, &str, &str); 17] = [
+const PAGES: [(&str, &str, &str, &str, &str); 19] = [
+    (
+        "ds389",
+        "directory-studio",
+        "389 DS",
+        "Apache Directory Studio",
+        "Browsing and editing 389 DS with Apache Directory Studio: what it reaches there and how to connect.",
+    ),
+    (
+        "ds389",
+        "web-console",
+        "389 DS",
+        "389 DS web console",
+        "389 DS's own graphical tool in Cockpit: what it manages and how to log in.",
+    ),
     (
         "ds389",
         "next-to-openldap",

@@ -24,6 +24,68 @@ pub struct Server {
     pub unit: Option<String>,
     /// systemd's ActiveState: active, inactive, failed, activating, ...
     pub state: Option<String>,
+    /// The web console, when its address is set (the GUI page's
+    /// ds389-console entry).
+    pub console: Option<Console>,
+}
+
+/// The web console's address, and whether anything answers there.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Console {
+    pub url: String,
+    pub up: bool,
+}
+
+/// Host and port of an http(s) address: "https://127.0.0.1:9090/x" gives
+/// "127.0.0.1:9090"; no port means the scheme's own.
+fn host_port(url: &str) -> Option<String> {
+    let (rest, default) = if let Some(r) = url.strip_prefix("https://") {
+        (r, 443)
+    } else if let Some(r) = url.strip_prefix("http://") {
+        (r, 80)
+    } else {
+        return None;
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = authority.rsplit('@').next()?;
+    if authority.is_empty() {
+        return None;
+    }
+    // A port follows the last colon, unless that colon is inside [IPv6].
+    let has_port = authority
+        .rsplit_once(':')
+        .is_some_and(|(_, p)| !p.contains(']') && p.parse::<u16>().is_ok());
+    Some(if has_port {
+        authority.to_string()
+    } else {
+        format!("{authority}:{default}")
+    })
+}
+
+/// Whether something accepts a connection at the address within a second.
+/// A connection, not a page load: Cockpit's login page needs no login to
+/// answer, but a TLS check would need its CA.
+fn answers(url: &str) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+    let Some(hp) = host_port(url) else {
+        return false;
+    };
+    let Ok(addrs) = hp.to_socket_addrs() else {
+        return false;
+    };
+    addrs
+        .into_iter()
+        .any(|a| TcpStream::connect_timeout(&a, Duration::from_secs(1)).is_ok())
+}
+
+fn console() -> Option<Console> {
+    let url = crate::gui::list()
+        .into_iter()
+        .find(|p| p.id == "ds389-console")?
+        .target?;
+    let up = answers(&url);
+    Some(Console { url, up })
 }
 
 /// Unit name patterns, in the order they are tried.
@@ -97,11 +159,16 @@ pub fn server() -> Server {
         return Server {
             unit: None,
             state: None,
+            console: console(),
         };
     }
     let unit = find_unit();
     let state = unit.as_deref().and_then(state);
-    Server { unit, state }
+    Server {
+        unit,
+        state,
+        console: console(),
+    }
 }
 
 fn on_path(name: &str) -> bool {
@@ -148,6 +215,24 @@ pub fn start() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn console_addresses_are_split_into_host_and_port() {
+        assert_eq!(
+            host_port("https://127.0.0.1:9090/389-console").as_deref(),
+            Some("127.0.0.1:9090")
+        );
+        assert_eq!(
+            host_port("https://localhost").as_deref(),
+            Some("localhost:443")
+        );
+        assert_eq!(
+            host_port("http://[::1]:8080/").as_deref(),
+            Some("[::1]:8080")
+        );
+        assert_eq!(host_port("http://[::1]/").as_deref(), Some("[::1]:80"));
+        assert_eq!(host_port("ftp://x"), None);
+    }
 
     #[test]
     fn unit_names_reaching_the_shell_are_checked() {

@@ -6,7 +6,7 @@
 //! startable when one of its names is found on PATH (or, on Windows, in
 //! System32) of the machine this backend runs on - the page is served from
 //! loopback, so that is the viewer's machine too. A program for another
-//! operating system is never found, so it never gets a link. The two web
+//! operating system is never found, so it never gets a link. The web
 //! applications are started by opening their address, which comes from a
 //! setting.
 
@@ -44,9 +44,11 @@ const DESKTOP: [(&str, &[&str], &[&str]); 5] = [
 ];
 
 /// Web application ids and the setting holding their address.
-const WEB: [(&str, &str); 2] = [
+const WEB: [(&str, &str); 4] = [
     ("phpldapadmin", "LDAP_APP_PHPLDAPADMIN_URL"),
     ("lam", "LDAP_APP_LAM_URL"),
+    ("ds389-console", "LDAP_APP_DS389_CONSOLE_URL"),
+    ("cockpit", "LDAP_APP_COCKPIT_URL"),
 ];
 
 /// The first of `names` found in `dirs`.
@@ -143,11 +145,11 @@ mod tests {
     #[test]
     fn every_program_is_listed_once() {
         let l = list();
-        assert_eq!(l.len(), 7);
+        assert_eq!(l.len(), 9);
         let mut ids: Vec<_> = l.iter().map(|p| p.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 7);
+        assert_eq!(ids.len(), 9);
     }
 
     #[test]

@@ -12,6 +12,11 @@ use dioxus::prelude::*;
 /// line).
 const CELL_TERMS: &[(&str, &str, &str)] = &[
     (
+        "on PATH through environment.systemPackages",
+        "On PATH through environment.systemPackages",
+        "environment.systemPackages is the NixOS option that lists the packages installed for every user, set in configuration.nix: environment.systemPackages = [ pkgs.openldap ]; then sudo nixos-rebuild switch. The package itself lands in the read-only /nix/store, under a path such as /nix/store/<hash>-openldap-2.6.13; nothing is copied to /usr/bin, which on NixOS holds only env.\n\nWhat the option does is link every listed package's bin/ into /run/current-system/sw/bin, and that directory is on every user's PATH. So ldapsearch runs by name, and which ldapsearch shows /run/current-system/sw/bin/ldapsearch, a link into the store.\n\nThe same tools can come from elsewhere: users.users.<name>.packages or home-manager's home.packages for one user only, or nix shell nixpkgs#openldap for a single shell. On another distribution the package manager puts them in /usr/bin directly.",
+    ),
+    (
         "Local Security Authority",
         "Local Security Authority (LSA)",
         "The Windows subsystem that decides who is logging on, running as the process lsass.exe. It takes the credentials the sign-in screen collected, hands them to an authentication package - Kerberos for a domain account, NTLM (MSV1_0) for a local one or as fallback, Negotiate to choose between them - and on success builds the access token every process of the session carries: the user's SID and group SIDs.\n\nIt also enforces the local security policy (who may log on locally, over the network, as a service), keeps cached domain logons so a laptop can sign in away from a domain controller, and holds machine secrets. In PAM terms it is the auth and account stacks in one. Its settings are in Local Security Policy (secpol.msc) or, in a domain, group policy, and under HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa.",
@@ -680,6 +685,26 @@ pub fn places(key: &str) -> &'static [Place] {
                     "the same",
                     "the same",
                     "Performance Monitor: NTDS > LDAP Active Threads",
+                ),
+            ];
+            &P
+        }
+        // The Searches page's copy of client-commands, without the manual page.
+        "search" => {
+            const P: [Place; 2] = [
+                p(
+                    "The programs",
+                    "the openldap package's bin/, on PATH through environment.systemPackages",
+                    "/usr/bin, package ldap-utils",
+                    "/usr/bin, package openldap-clients",
+                    "no ldap* tools: ldp.exe, dsquery, dsmod and the ActiveDirectory PowerShell module (Get-ADObject) do the same work",
+                ),
+                p(
+                    "Defaults they read",
+                    "/etc/openldap/ldap.conf, then ~/.ldaprc",
+                    "/etc/ldap/ldap.conf, then ~/.ldaprc",
+                    "/etc/openldap/ldap.conf, then ~/.ldaprc",
+                    "the domain the machine is joined to",
                 ),
             ];
             &P

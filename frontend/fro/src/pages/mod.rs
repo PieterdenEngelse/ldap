@@ -19,6 +19,8 @@ mod diagram;
 mod distributed;
 mod ds389;
 mod ds389_diagram;
+mod ds389_tools_diagram;
+mod free_ldap_servers;
 mod gui;
 mod home;
 mod log;

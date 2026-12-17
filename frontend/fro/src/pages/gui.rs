@@ -9,7 +9,7 @@ use crate::components::{InfoButton, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 
 #[derive(PartialEq)]
-struct Program {
+pub struct Program {
     /// The backend's id for it (backend: gui.rs).
     id: &'static str,
     name: &'static str,
@@ -119,7 +119,7 @@ const DESKTOP: [Program; 5] = [
     },
 ];
 
-const WEB: [Program; 2] = [
+const WEB: [Program; 4] = [
     Program {
         id: "phpldapadmin",
         name: "phpLDAPadmin",
@@ -152,17 +152,77 @@ const WEB: [Program; 2] = [
         ],
         first_start: &[],
     },
+    Program {
+        id: "ds389-console",
+        name: "389 DS web console",
+        site: "https://www.port389.org/",
+        what: "389 Directory Server's own GUI, inside Cockpit",
+        about: "The graphical tool of 389 Directory Server: a plugin for Cockpit, the browser-based admin tool of Fedora and RHEL. After logging in to Cockpit with administrative access, a 389 Directory Server entry manages the instances on that machine - creating them, suffixes and databases, replication, plugins, TLS, logs and monitoring - and has an LDAP browser for the entries. It works through dsconf on the same machine, so it sees instances installed there, not one running inside a container. It does not manage OpenLDAP.",
+        runs_on: "Cockpit on the machine that runs the 389 DS instance",
+        good_for: "running 389 DS itself, not only its entries",
+        install: [
+            "not in nixpkgs: Cockpit is (services.cockpit), the 389 DS plugin is not",
+            "cockpit-389-ds",
+            "cockpit-389-ds",
+            "-",
+        ],
+        first_start: &[],
+    },
+    Program {
+        id: "cockpit",
+        name: "Cockpit",
+        site: "https://cockpit-project.org/",
+        what: "the web admin tool of the machine the directory runs on",
+        about: "A browser-based admin tool for one Linux machine: services, logs, storage, networking, accounts, a terminal. Plugins add pages - the 389 DS web console is one of them, so Cockpit is the way into it. It manages the machine it runs on: when that is a container, its services and logs are the container's, not the host's. Log in with an account of that machine; Administrative access then runs privileged tasks through sudo with the same password.",
+        runs_on: "the Linux machine it manages, served on port 9090",
+        good_for: "looking after the server machine itself, beside the directory",
+        install: [
+            "services.cockpit",
+            "cockpit",
+            "cockpit (installed on Fedora Server)",
+            "-",
+        ],
+        first_start: &[],
+    },
 ];
 
 const SYSTEMS: [&str; 4] = ["NixOS", "Debian / Ubuntu", "Fedora", "Windows"];
 
+/// Where programs on this page overlap, when to use one rather than the
+/// other: program id, the modal's opening paragraph.
+const WHEN: [(&str, &str); 3] = [
+    (
+        "directory-studio",
+        "Use it rather than the 389 DS web console to work on entries: editing attributes, searching, LDIF import and export, reading the schema - from your own desktop, on 389 DS, OpenLDAP or any other server. Use the web console instead to run a 389 DS server itself: instances, replication, plugins, TLS.",
+    ),
+    (
+        "ds389-console",
+        "Use it rather than Apache Directory Studio to run the 389 DS server: create instances and suffixes, set up replication, plugins and TLS, read its logs and monitor it - work no LDAP client can do. Use it rather than the rest of Cockpit when the task is the directory; Cockpit is only the way in. For editing entries Directory Studio is quicker, and it works with OpenLDAP too.",
+    ),
+    (
+        "cockpit",
+        "Use it rather than the 389 DS web console when the task is the machine, not the directory: services, logs, storage, networking, accounts, a terminal. The 389 DS web console is one page inside Cockpit; go to it for anything about the directory server.",
+    ),
+];
+
+/// A program's entry by its backend id, for an info button elsewhere.
+pub fn program(id: &str) -> Option<&'static Program> {
+    let desktop: &'static [Program] = &DESKTOP;
+    let web: &'static [Program] = &WEB;
+    desktop.iter().chain(web).find(|p| p.id == id)
+}
+
 /// The info button that opens a program's details.
 #[component]
-fn GuiInfo(g: &'static Program) -> Element {
+pub fn GuiInfo(g: &'static Program) -> Element {
     rsx! {
         InfoButton { title: g.name.to_string(), wide: !g.first_start.is_empty(),
             div { class: if g.first_start.is_empty() { "" } else { "grid gap-x-8 lg:grid-cols-2" },
             div {
+            if let Some((_, when)) = WHEN.iter().find(|w| w.0 == g.id) {
+                h4 { class: H4, "When to use it" }
+                p { class: "mt-1 mb-3 text-sm leading-relaxed text-base-content/80", "{when}" }
+            }
             p { class: "text-sm leading-relaxed text-base-content/80", "{g.about}" }
             table { class: "table table-xs mt-3 text-xs",
                 tbody {
@@ -310,7 +370,7 @@ pub fn Gui() -> Element {
             "Graphical programs for browsing and editing a directory: the windowed counterparts of the ldap* commands. They talk LDAP like any client, so they work with OpenLDAP and with Active Directory, and the server's access rules decide what each login may see and change."
         }
         p { class: "mb-4 max-w-3xl text-sm text-base-content/80",
-            "Click a name to start the program on this machine. A program made for this operating system but not installed links to its download page instead; one made for another operating system has no link. A web application opens at its address when that is set (LDAP_APP_PHPLDAPADMIN_URL, LDAP_APP_LAM_URL), else at its project page."
+            "Click a name to start the program on this machine. A program made for this operating system but not installed links to its download page instead; one made for another operating system has no link. A web application opens at its address when that is set (LDAP_APP_PHPLDAPADMIN_URL, LDAP_APP_LAM_URL, LDAP_APP_DS389_CONSOLE_URL, LDAP_APP_COCKPIT_URL), else at its project page."
         }
         // Three causes, told apart: no answer at all, a running app older
         // than this page (the route falls through to the page itself), or
