@@ -230,7 +230,14 @@ dist-windows version="":
     # ldap-backend.exe (docs/install.md).
     z=$PWD/dist/out/ldap-$v-windows-x64.zip; rm -f "$z"
     (cd dist/stage/windows && zip -qr "$z" ldap-backend.exe web) && zip -qj "$z" docs/install.md dist/windows/LDAP.url
-    ls -l dist/out/ldap-$v-*
+    # The same two under names without a version, for the README's links
+    # (github.com/…/releases/latest/download/<name> needs a name that is
+    # the same in every release). Not for a test build with its own version.
+    if [ -z "{{version}}" ]; then
+        cp dist/out/ldap-$v-x64.msi dist/out/ldap-x64.msi
+        cp dist/out/ldap-$v-windows-x64.zip dist/out/ldap-windows-x64.zip
+    fi
+    ls -l dist/out/ldap-*
 
 # Install tests in containers with systemd and a real user manager (Debian,
 # Ubuntu, Fedora, openSUSE, Arch, the tarball). Rootless podman; images
