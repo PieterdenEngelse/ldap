@@ -22,23 +22,24 @@ The app runs **per user** and serves its page on <http://127.0.0.1:3300>
 (loopback only). It does not install a directory server (OpenLDAP, 389 DS,
 Active Directory): it talks to the one you point it at.
 
-Downloads are on the [Releases](https://github.com/PieterdenEngelse/ldap/releases)
-page (current: 0.1.0, x86_64). Check them against `SHA256SUMS` there.
+The download links below always fetch the latest release. Every version is
+on the [Releases](https://github.com/PieterdenEngelse/ldap/releases) page
+(x86_64), with `SHA256SUMS` to check the files against.
 
 | system | file | section |
 |---|---|---|
-| Fedora, RHEL, Rocky, Alma, openSUSE | `ldap-app-<version>-1.x86_64.rpm` + `ldap-app.asc` | [Fedora](#install-on-fedora-also-rhel-rocky-alma-opensuse) |
-| Debian, Ubuntu, Mint | `ldap-app_<version>-1_amd64.deb` | [Debian / Ubuntu](#install-on-debian--ubuntu) |
-| Arch, Manjaro, EndeavourOS | `ldap-app-<version>-1-x86_64.pkg.tar.zst` | [Arch](#install-on-arch) |
+| Fedora, RHEL, Rocky, Alma, openSUSE | [ldap-app.x86_64.rpm](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app.x86_64.rpm) + [ldap-app.asc](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app.asc) | [Fedora](#install-on-fedora-also-rhel-rocky-alma-opensuse) |
+| Debian, Ubuntu, Mint | [ldap-app_amd64.deb](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app_amd64.deb) | [Debian / Ubuntu](#install-on-debian--ubuntu) |
+| Arch, Manjaro, EndeavourOS | [ldap-app-x86_64.pkg.tar.zst](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app-x86_64.pkg.tar.zst) | [Arch](#install-on-arch) |
 | NixOS | this repository's flake | [NixOS](#install-on-nixos) |
 | any distribution with Nix + Home Manager | this repository's flake | [Home Manager](#install-with-home-manager-one-user-any-distribution) |
-| any Linux with systemd, one user, no root | `ldap-app-<version>-x86_64-linux.tar.gz` | [Tarball](#install-from-the-tarball-any-linux-one-user-no-root) |
-| Windows 10, 11, Server | `ldap-<version>-x64.msi` or `ldap-<version>-windows-x64.zip` | [Windows](#install-on-windows) |
+| any Linux with systemd, one user, no root | [ldap-app-x86_64-linux.tar.gz](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app-x86_64-linux.tar.gz) | [Tarball](#install-from-the-tarball-any-linux-one-user-no-root) |
+| Windows 10, 11, Server | [ldap-x64.msi](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-x64.msi) or [ldap-windows-x64.zip](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-windows-x64.zip) | [Windows](#install-on-windows) |
 
 ### Install on Fedora (also RHEL, Rocky, Alma, openSUSE)
 
-You need the package and the signing key `ldap-app.asc` from the release.
-The key is also in this repository:
+**Download: [ldap-app.x86_64.rpm](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app.x86_64.rpm)** and the signing key
+**[ldap-app.asc](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app.asc)**. The key is also in this repository:
 [`dist/linux/ldap-app.asc`](dist/linux/ldap-app.asc).
 
 **1. Check the key, then import it (once per machine).** Fedora's `rpm`
@@ -59,31 +60,36 @@ sudo rpm --import ldap-app.asc
 **2. Verify and install the package.**
 
 ```sh
-rpm -K ldap-app-<version>-1.x86_64.rpm            # must say: digests signatures OK
-sudo dnf install ./ldap-app-<version>-1.x86_64.rpm  # openSUSE: sudo zypper install ./…
+rpm -K ldap-app.x86_64.rpm              # must say: digests signatures OK
+sudo dnf install ./ldap-app.x86_64.rpm  # openSUSE: sudo zypper install ./ldap-app.x86_64.rpm
 ```
 
 **3.** [Start it for your user and point it at your directory](#after-installing-on-linux).
 
-Upgrade: `sudo dnf install ./` the newer `.rpm`. Remove: `sudo dnf remove ldap-app`.
+Upgrade: download it again (the link is always the latest) and
+`sudo dnf install ./ldap-app.x86_64.rpm`. Remove: `sudo dnf remove ldap-app`.
 
 ### Install on Debian / Ubuntu
 
+**Download: [ldap-app_amd64.deb](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app_amd64.deb)**
+
 ```sh
-sudo apt install ./ldap-app_<version>-1_amd64.deb
+sudo apt install ./ldap-app_amd64.deb
 ```
 
-Then [start it for your user](#after-installing-on-linux). Upgrade:
-`sudo apt install ./` the newer `.deb`. Remove: `sudo apt remove ldap-app`.
+Then [start it for your user](#after-installing-on-linux). Upgrade: download it
+again and `sudo apt install ./ldap-app_amd64.deb`. Remove: `sudo apt remove ldap-app`.
 
 ### Install on Arch
 
+**Download: [ldap-app-x86_64.pkg.tar.zst](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app-x86_64.pkg.tar.zst)**
+
 ```sh
-sudo pacman -U ldap-app-<version>-1-x86_64.pkg.tar.zst
+sudo pacman -U ldap-app-x86_64.pkg.tar.zst
 ```
 
-Then [start it for your user](#after-installing-on-linux). Upgrade:
-`sudo pacman -U` the newer package. Remove: `sudo pacman -R ldap-app`.
+Then [start it for your user](#after-installing-on-linux). Upgrade: download it
+again and `sudo pacman -U ldap-app-x86_64.pkg.tar.zst`. Remove: `sudo pacman -R ldap-app`.
 
 The three packages install the program to `/usr/lib/ldap-app/`,
 `/usr/bin/ldap-backend`, and a systemd user unit,
@@ -156,16 +162,18 @@ on NixOS and on any distribution with Nix.
 
 ### Install from the tarball (any Linux, one user, no root)
 
+**Download: [ldap-app-x86_64-linux.tar.gz](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-app-x86_64-linux.tar.gz)**
+
 ```sh
-tar xzf ldap-app-<version>-x86_64-linux.tar.gz
-cd ldap-app-<version>-x86_64-linux
+tar xzf ldap-app-x86_64-linux.tar.gz
+cd ldap-app-*-x86_64-linux          # the folder name carries the version
 ./install.sh
 ```
 
 It installs to `~/.local/lib/ldap/` and `~/.config/systemd/user/`, and starts
 the service: open <http://127.0.0.1:3300>, then [set your directory](#settings).
 The program is a static binary, so this works on NixOS and on distributions
-without a package here. Upgrade: run the newer tarball's `./install.sh`.
+without a package here. Upgrade: download it again, unpack, and run its `./install.sh`.
 Remove: `./install.sh --uninstall` (your settings stay). Run it as yourself,
 not root; for every user on a machine, use a package.
 

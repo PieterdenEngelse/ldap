@@ -208,6 +208,16 @@ dist-linux release="1": dist-stage-linux
     cp -r dist/stage/linux/ldap-backend dist/stage/linux/web dist/stage/linux/install.md \
         dist/linux/install.sh dist/linux/ldap.user.service "$d/"
     tar -C dist/stage --owner=0 --group=0 -czf dist/out/$t.tar.gz $t
+    # The same under names without a version, for the README's links
+    # (github.com/…/releases/latest/download/<name> needs a name that is
+    # the same in every release). Release 1 only: the install tests' 2 is
+    # not a release.
+    if [ "{{release}}" = 1 ]; then
+        cp dist/out/ldap-app-$v-1.x86_64.rpm dist/out/ldap-app.x86_64.rpm
+        cp dist/out/ldap-app_$v-1_amd64.deb dist/out/ldap-app_amd64.deb
+        cp dist/out/ldap-app-$v-1-x86_64.pkg.tar.zst dist/out/ldap-app-x86_64.pkg.tar.zst
+        cp dist/out/$t.tar.gz dist/out/ldap-app-x86_64-linux.tar.gz
+    fi
     ls -l dist/out
 
 # The Windows MSI and zip into dist/out. The MSI is built here on Linux by
