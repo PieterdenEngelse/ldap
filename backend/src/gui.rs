@@ -3,8 +3,8 @@
 //!
 //! A fixed list, like service.rs: the request names an entry by id and
 //! nothing it sends reaches a command line. A desktop program counts as
-//! startable when one of its names is found on PATH (or, on Windows, in
-//! System32) of the machine this backend runs on - the page is served from
+//! startable when one of its names is found in LDAP_APP_TOOLS_PATH or on
+//! PATH (or, on Windows, in System32) of the machine this backend runs on - the page is served from
 //! loopback, so that is the viewer's machine too. A program for another
 //! operating system is never found, so it never gets a link. The web
 //! applications are started by opening their address, which comes from a
@@ -60,9 +60,13 @@ fn find_in(names: &[&str], dirs: &[PathBuf]) -> Option<PathBuf> {
 }
 
 fn search_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+    // LDAP_APP_TOOLS_PATH first: where an installer put the tools.
+    let mut dirs: Vec<PathBuf> = settings::var("LDAP_APP_TOOLS_PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
+    if let Some(p) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&p));
+    }
     if cfg!(windows) {
         if let Some(root) = std::env::var_os("SystemRoot") {
             dirs.push(Path::new(&root).join("System32"));

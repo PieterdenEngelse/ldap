@@ -11,6 +11,14 @@
 //! Where it lives, per operating system:
 //! - Linux and the BSDs: `$XDG_CONFIG_HOME/ldap/env`, else `~/.config/ldap/env`
 //! - Windows: `%APPDATA%\ldap\env` (per user, like the app itself)
+//!
+//! Windows also has a machine-wide file, `%ProgramData%\ldap\env`, which the
+//! MSI writes for the servers and tools it installed (their addresses, the
+//! base DN, where the desktop tools are). It is read after the user's file
+//! and loses to it, so a user's own setting always wins. Every user can read
+//! it: never a password. The MSI cannot reach each user's own file, and
+//! machine environment variables would not reach the copy it starts right
+//! after installing (that inherits the installer's environment).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -28,6 +36,17 @@ pub fn path() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| var("HOME").map(|h| PathBuf::from(h).join(".config")))
         .map(|d| d.join("ldap").join("env"))
+}
+
+/// The machine-wide settings file, read after the user's. Windows only:
+/// on Linux a unit or the NixOS module sets machine-wide values.
+pub fn machine_path() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    std::env::var_os("ProgramData")
+        .filter(|v| !v.is_empty())
+        .map(|d| PathBuf::from(d).join("ldap").join("env"))
 }
 
 /// The `(name, value)` pairs of an env file's text.
@@ -52,14 +71,26 @@ pub fn parse(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Put the file's variables into this process's environment, each only if
-/// the environment does not already have it. Call before any thread starts:
-/// it changes the process environment. Returns the file read, if any.
+/// Put the files' variables into this process's environment, each only if
+/// the environment does not already have it: the user's file first, then
+/// the machine-wide one, so the user's wins. Call before any thread starts:
+/// it changes the process environment. Returns the user's file, if read.
 pub fn load() -> std::io::Result<Option<PathBuf>> {
-    let Some(p) = path() else { return Ok(None) };
-    let text = match std::fs::read_to_string(&p) {
+    let user = match path() {
+        Some(p) if apply(&p)? => Some(p),
+        _ => None,
+    };
+    if let Some(m) = machine_path() {
+        apply(&m)?;
+    }
+    Ok(user)
+}
+
+/// Apply one file (see [`load`]). False when there is none.
+fn apply(p: &std::path::Path) -> std::io::Result<bool> {
+    let text = match std::fs::read_to_string(p) {
         Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e),
     };
     for (k, v) in effective(parse(&text)) {
@@ -67,7 +98,7 @@ pub fn load() -> std::io::Result<Option<PathBuf>> {
             std::env::set_var(k, v);
         }
     }
-    Ok(Some(p))
+    Ok(true)
 }
 
 /// What a file's lines amount to, as with systemd's EnvironmentFile: a
