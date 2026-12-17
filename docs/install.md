@@ -91,14 +91,19 @@ settings file below.
 
 ## Windows
 
-Run `ldap-<version>-x64.msi` (administrator). It installs to
-`C:\Program Files\ldap\`, starts the app for you right away, and from then
-on for every user at logon, without a window. **Start menu → ldap → LDAP**
+Run `ldap-<version>-x64.msi` (administrator). Its wizard asks where to
+install - `C:\Program Files\ldap\` unless you change it; an upgrade
+offers the folder used before - and shows each step as it happens. It
+starts the app for you right away and opens its page in your browser, and
+from then on starts it for every user at logon, without a window. The app has no window of its own; starting
+`ldap-backend.exe` again opens the page of the copy already running. **Start menu → ldap → LDAP**
 opens the page. Upgrade: run the newer MSI. Remove: *Settings → Apps*.
+Unattended: `msiexec /i ldap-<version>-x64.msi /qn [INSTALLFOLDER=D:\Apps\ldap\]`.
 
 Without installing: unzip `ldap-<version>-windows-x64.zip` anywhere and
-start `ldap-backend.exe`; `LDAP.url` opens the page. To start it at logon,
-put a shortcut to `ldap-backend.exe` in `shell:startup`.
+start `ldap-backend.exe`: it opens the page, as does `LDAP.url`. To start
+it at logon without opening the browser, put a shortcut to
+`ldap-backend.exe serve` in `shell:startup`.
 
 OpenLDAP has no official Windows build: on Windows the app usually talks to
 Active Directory or to a directory server on another machine.

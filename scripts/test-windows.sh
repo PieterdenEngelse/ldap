@@ -5,7 +5,8 @@
 # value, started after install), upgrade to a higher version, uninstall.
 # Wine is not Windows; this catches a broken build or MSI, not everything.
 #
-#   just test-windows     (builds both MSIs first, runs this under Wine)
+#   just test-windows     (the zip, then this under Wine; both MSIs built on
+#                          Windows first, see the recipe)
 #
 # The app listens on 127.0.0.1:3394 - never 3300, this box's own copy.
 set -euo pipefail
@@ -50,7 +51,7 @@ wineserver -k; sleep 1
 echo "== msi"
 check "installs" wine msiexec /i "$out/ldap-$v-x64.msi" /qn
 check "files in Program Files\\ldap" test -f "$pf/ldap-backend.exe" -a -f "$pf/web/index.html"
-check "Run value starts it at logon" sh -c "wine reg query '$run_key' /v ldap 2>/dev/null | grep -q 'ldap-backend.exe'"
+check "Run value starts it at logon, without opening the page" sh -c "wine reg query '$run_key' /v ldap 2>/dev/null | tr -d '\r' | grep -q 'ldap-backend.exe\" serve\$'"
 check "started after install" serving
 check "upgrades to $up (running copy stopped first)" wine msiexec /i "$out/ldap-$up-x64.msi" /qn
 check "serving after the upgrade" serving

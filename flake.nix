@@ -69,7 +69,7 @@
       cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
         inherit src;
         name = "ldap-app-${version}";
-        hash = "sha256-nIBAJ4Xyj6xVfWQFLSVnTc5jbITWfYZUsnPAkjIy/bg=";
+        hash = "sha256-m87VhEytMXipNe1KfMObCoa3YcVVc6dBe3K8pNMMKhQ=";
       };
 
       fx = fenix.packages.${system};
@@ -236,13 +236,13 @@
           openldap # ldapsearch & co, for poking the server by hand
 
           # Installers (`just dist-linux`, `just dist-windows`): nfpm for
-          # .deb/.rpm/Arch, wixl for the MSI. msitools' own test suite fails
-          # in the sandbox here (glpi-inv saw it); the tools build fine.
+          # .deb/.rpm/Arch, zip for Windows. The MSI is built on Windows
+          # (scripts/build-msi.ps1, WiX v5): wixl cannot make its wizard.
           nfpm
           # Signs the .rpm (`just signing-key`): Fedora 45's rpm refuses unsigned packages.
           gnupg
-          (msitools.overrideAttrs { doCheck = false; })
           zip
+          gh # `just release-linux` attaches the Linux packages to the GitHub release
         ];
 
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";

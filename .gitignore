@@ -11,5 +11,4 @@
 /frontend/fro/node_modules
 __pycache__/
 /dist/stage
-/dist/gen
 /dist/out

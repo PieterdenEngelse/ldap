@@ -183,10 +183,13 @@ not root; for every user on a machine, use a package.
 (the latest release; Windows 10, 11 and Server, 64-bit. Every version is on
 the [Releases](https://github.com/PieterdenEngelse/ldap/releases) page).
 
-Run the MSI as an administrator. It installs to
-`C:\Program Files\ldap\`, starts the app right away, and from then on
-starts it for every user at logon, without a window. Open the page with
-**Start → ldap → LDAP**, or go to <http://127.0.0.1:3300>.
+Run the MSI as an administrator. Its wizard asks where to install
+(`C:\Program Files\ldap\` unless you change it) and shows each step as it
+happens. It starts the app and opens its page in your browser, and from
+then on starts it for every user at logon, without a window. The app has no window of its own: it runs in the background and
+you use it in the browser. Open the page again with **Start → ldap → LDAP**,
+by starting `ldap-backend.exe` (it opens the page of the copy already
+running), or go to <http://127.0.0.1:3300>.
 
 The MSI is not code-signed yet, so SmartScreen warns: choose **More info →
 Run anyway**. Upgrade: run the newer MSI. Remove: **Settings → Apps → ldap**.
@@ -194,8 +197,9 @@ Run anyway**. Upgrade: run the newer MSI. Remove: **Settings → Apps → ldap**
 Without installing: unzip
 [ldap-windows-x64.zip](https://github.com/PieterdenEngelse/ldap/releases/latest/download/ldap-windows-x64.zip)
 anywhere and start
-`ldap-backend.exe`; `LDAP.url` opens the page. To start it at logon, put a
-shortcut to `ldap-backend.exe` in `shell:startup`.
+`ldap-backend.exe`: it opens the page, as does `LDAP.url`. To start it at
+logon without opening the browser, put a shortcut to `ldap-backend.exe serve`
+in `shell:startup`.
 
 OpenLDAP has no official Windows build, so on Windows the app usually talks
 to Active Directory or to a directory server on another machine.
