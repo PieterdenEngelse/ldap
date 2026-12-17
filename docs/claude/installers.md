@@ -133,6 +133,21 @@ tag, builds it (composer --no-dev, npm production) and publishes
 `phpldapadmin-<version>-bundle.zip` as a prerelease of this repo, never
 replaced; components.json pins its sha256.
 
+Encryption: `Set-OpenDJTls` (in the opendj-service step, once per instance)
+makes a self-signed certificate for localhost, 127.0.0.1 and ::1 (20
+years) with `New-SelfSignedCertificate`, exports it to OpenDJ's own
+disabled PKCS12 key manager (`config\keystore.p12` + `keystore.pin`),
+removes it from the Windows store again, enables that key manager and
+`allow-start-tls` on the LDAP handler with dsconfig over the admin port,
+and restarts the service. The public half goes to
+`%ProgramData%\ldap\opendj-cert.pem`; Step-Connect then writes
+`LDAP_APP_STARTTLS=1` and `LDAP_APP_CA_FILE` to the machine env file, so
+the app's Encryption check is green (encrypted, certificate checked).
+StartTLS is offered, not required: phpLDAPadmin and the desktop tools
+still connect plainly, on loopback. The status check separately treats an
+unencrypted connection to a loopback address as ok (`is_loopback` in
+`status.rs`), like ldapi://: nothing crosses a network.
+
 Traps found building it:
 - OpenDJ 5.2.1's dsconfig has no `--offline`: the listen addresses
   (0.0.0.0 everywhere) are rewritten to 127.0.0.1 in `config.ldif` before

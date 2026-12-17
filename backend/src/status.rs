@@ -88,11 +88,30 @@ fn host_of(url: &str) -> Option<&str> {
     hostport.split(':').next().filter(|h| !h.is_empty())
 }
 
+/// Whether `url` names this machine: localhost, 127.0.0.0/8 or ::1.
+fn is_loopback(url: &str) -> bool {
+    match host_of(url) {
+        Some(h) if h.eq_ignore_ascii_case("localhost") => true,
+        Some(h) => h
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback()),
+        None => false,
+    }
+}
+
 /// Whether the app's own connection to the directory is encrypted. An
-/// unencrypted one is a failure and turns the light red: binds, passwords
-/// and every result cross in clear text. `mode` is Config::connection_mode.
-fn encryption_check(mode: &str, verify: bool) -> Check {
+/// unencrypted one to another machine is a failure and turns the light
+/// red: binds, passwords and every result cross the network in clear text.
+/// To this machine's loopback address it is fine, like the local socket:
+/// nothing leaves the machine. `mode` is Config::connection_mode.
+fn encryption_check(mode: &str, verify: bool, url: &str) -> Check {
     match (mode, verify) {
+        ("plain", _) if is_loopback(url) => check(
+            "Encryption",
+            "ok",
+            "the app's connection is unencrypted, but to this machine's loopback address: nothing crosses a network. To encrypt it anyway: LDAP_APP_STARTTLS=1 with LDAP_APP_CA_FILE",
+            None,
+        ),
         ("plain", _) => check(
             "Encryption",
             "fail",
@@ -125,7 +144,7 @@ fn encryption_check(mode: &str, verify: bool) -> Check {
 /// connection, for the Encryption check.
 pub async fn run(url: &str, settings: LdapConnSettings, mode: &str, verify: bool) -> Status {
     let mut checks = Vec::new();
-    let encryption = encryption_check(mode, verify);
+    let encryption = encryption_check(mode, verify, url);
 
     // 1. Connection: TCP plus the LDAP handshake (and TLS, if configured).
     let t = Instant::now();
@@ -467,12 +486,38 @@ mod tests {
     }
 
     #[test]
-    fn unencrypted_is_red_socket_is_not() {
-        assert_eq!(encryption_check("plain", true).state, "fail");
-        assert_eq!(encryption_check("ldapi", true).state, "ok");
-        assert_eq!(encryption_check("starttls", true).state, "ok");
-        assert_eq!(encryption_check("ldaps", false).state, "warn");
-        let s = finish("ldap://x", vec![encryption_check("plain", true)]);
+    fn unencrypted_is_red_socket_and_loopback_are_not() {
+        let remote = "ldap://ldap.example.com:389";
+        assert_eq!(encryption_check("plain", true, remote).state, "fail");
+        assert_eq!(encryption_check("ldapi", true, "ldapi:///").state, "ok");
+        assert_eq!(encryption_check("starttls", true, remote).state, "ok");
+        assert_eq!(encryption_check("ldaps", false, remote).state, "warn");
+        for local in [
+            "ldap://127.0.0.1:389",
+            "ldap://127.0.1.1",
+            "ldap://localhost:389",
+            "ldap://LOCALHOST",
+            "ldap://[::1]:389",
+        ] {
+            assert_eq!(
+                encryption_check("plain", true, local).state,
+                "ok",
+                "{local}"
+            );
+        }
+        // a name that merely starts like one is not loopback
+        assert_eq!(
+            encryption_check("plain", true, "ldap://localhost.example.com").state,
+            "fail"
+        );
+        assert_eq!(
+            encryption_check("plain", true, "ldap://127.0.0.1.example.com").state,
+            "fail"
+        );
+        let s = finish(
+            "ldap://x",
+            vec![encryption_check("plain", true, "ldap://x")],
+        );
         assert_eq!(s.overall, "unhealthy");
         // red, but not a 502: the server itself answers
         assert!(!s.unreachable());

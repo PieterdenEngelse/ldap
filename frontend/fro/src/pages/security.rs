@@ -715,7 +715,7 @@ pub(super) fn EncryptionTile(
                     "The certificate must chain to a CA the app trusts: the system's, plus the ones in LDAP_APP_CA_FILE - here /var/lib/local-ca/ca.pem. A CA file and LDAP_APP_TLS_NO_VERIFY=1 contradict each other, and the app refuses to start with both."
                 }
                 p { class: INFO_PARA_CLASS,
-                    "The status light watches this: an unencrypted connection turns it red, and encryption without a certificate check turns it yellow. The local socket (ldapi://) counts as safe, since it never leaves the machine."
+                    "The status light watches this: an unencrypted connection to another machine turns it red, and encryption without a certificate check turns it yellow. The local socket (ldapi://) and this machine's loopback address (127.0.0.1, ::1, localhost) count as safe, since neither leaves the machine."
                 }
             }
         }
