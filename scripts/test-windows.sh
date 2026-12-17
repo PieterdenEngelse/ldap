@@ -49,11 +49,13 @@ check "windowless: logs to %LOCALAPPDATA%\\ldap\\logs\\backend.log" grep -aq "ld
 wineserver -k; sleep 1
 
 echo "== msi"
-check "installs" wine msiexec /i "$out/ldap-$v-x64.msi" /qn
+# ADDLOCAL=Main: the app alone - the components (OpenDJ, phpLDAPadmin, ...)
+# run PowerShell downloads, which Wine cannot; test-msi.ps1 covers them.
+check "installs" wine msiexec /i "$out/ldap-$v-x64.msi" /qn ADDLOCAL=Main
 check "files in Program Files\\ldap" test -f "$pf/ldap-backend.exe" -a -f "$pf/web/index.html"
 check "Run value starts it at logon, without opening the page" sh -c "wine reg query '$run_key' /v ldap 2>/dev/null | tr -d '\r' | grep -q 'ldap-backend.exe\" serve\$'"
 check "started after install" serving
-check "upgrades to $up (running copy stopped first)" wine msiexec /i "$out/ldap-$up-x64.msi" /qn
+check "upgrades to $up (running copy stopped first)" wine msiexec /i "$out/ldap-$up-x64.msi" /qn ADDLOCAL=Main
 check "serving after the upgrade" serving
 check "one product registered" sh -c "test \$(wine reg query 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s 2>/dev/null | tr -d '\r' | grep -c 'DisplayName.*REG_SZ.*ldap\$') = 1"
 check "uninstalls" wine msiexec /x "$out/ldap-$up-x64.msi" /qn

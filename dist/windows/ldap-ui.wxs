@@ -3,8 +3,14 @@
   The setup wizard: WixUI_InstallDir's flow without its licence page, and
   with a progress page that says what is happening, not only a bar.
 
-    install:  Welcome > Folder (Change...) > Ready > progress > Finish
-    again:    Maintenance > Repair / Remove > Ready > progress > Finish
+    install:  Welcome > Folder (Change...) > Components > Ready > progress > Finish
+    again:    Maintenance > Change (Components) / Repair / Remove > Ready > progress > Finish
+
+  Components is a page of plain checkboxes, one per optional feature
+  (ldap.wxs), all ticked on a new install: WixUI's feature tree hides
+  "untick" behind menus. Under Change - and in an upgrade - the boxes show
+  what is installed now. Next turns them into the features' states
+  (AddLocal / Remove).
 
   The progress page lists the steps setup takes, then shows the step it is
   on (ActionText: the ProgressText lines below) and the item it is on
@@ -15,13 +21,34 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
-    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- The Components page's boxes: ticked by default. Secure: they must
+         reach the server side. -->
+    <Property Id="WANT_OPENDJ" Value="1" Secure="yes" />
+    <Property Id="WANT_PLA" Value="1" Secure="yes" />
+    <Property Id="WANT_STUDIO" Value="1" Secure="yes" />
+    <Property Id="WANT_BROWSERS" Value="1" Secure="yes" />
+    <!-- Under Change a box shows what is installed: unticked when the
+         feature is not. In an upgrade, MigrateFeatureStates has just set
+         each feature as the old version had it: a feature it lacked is
+         absent (2). "{}" formats to an empty value - an unticked box. -->
+    <SetProperty Id="WANT_OPENDJ" Value="{}" Sequence="ui" After="MigrateFeatureStates"
+                 Condition="(Installed AND !OpenDJ&lt;&gt;3) OR (WIX_UPGRADE_DETECTED AND &amp;OpenDJ=2)" />
+    <SetProperty Id="WANT_PLA" Value="{}" Sequence="ui" After="MigrateFeatureStates"
+                 Condition="(Installed AND !PhpLdapAdmin&lt;&gt;3) OR (WIX_UPGRADE_DETECTED AND &amp;PhpLdapAdmin=2)" />
+    <SetProperty Id="WANT_STUDIO" Value="{}" Sequence="ui" After="MigrateFeatureStates"
+                 Condition="(Installed AND !Studio&lt;&gt;3) OR (WIX_UPGRADE_DETECTED AND &amp;Studio=2)" />
+    <SetProperty Id="WANT_BROWSERS" Value="{}" Sequence="ui" After="MigrateFeatureStates"
+                 Condition="(Installed AND !Browsers&lt;&gt;3) OR (WIX_UPGRADE_DETECTED AND &amp;Browsers=2)" />
 
     <!-- Finish page text. Set after the wizard's pages (see the sequence
-         below), so it has the folder the user chose. -->
-    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Sequence="ui" Before="DetailProgressDlg"
+         below), so it has the folder and the boxes the user chose. -->
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Sequence="ui" Before="SetExitTextServers"
                  Condition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot;"
                  Value="ldap is in [INSTALLFOLDER] and running; your browser opens its page, http://127.0.0.1:3300. It starts at every logon, without a window. Open the page again: Start &gt; ldap &gt; LDAP. Settings: %APPDATA%\ldap\env" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Action="SetExitTextServers" Sequence="ui" Before="DetailProgressDlg"
+                 Condition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot; AND (WANT_OPENDJ OR WANT_PLA)"
+                 Value="ldap is in [INSTALLFOLDER] and running; your browser opens its page, http://127.0.0.1:3300, with the servers you ticked set up for it. phpLDAPadmin: http://127.0.0.1:8090/, user admin. Passwords: C:\ProgramData\ldap\credentials.txt (Administrators only). Open ldap again: Start &gt; ldap &gt; LDAP." />
 
     <UI Id="LdapUI">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
@@ -52,6 +79,75 @@
       <ProgressText Action="RemoveRegistryValues" Message="Removing ldap's registry values" Template="HKLM\[1]   [2]" />
       <ProgressText Action="StartApp" Message="Starting ldap" />
       <ProgressText Action="StartAppOpen" Message="Starting ldap and opening http://127.0.0.1:3300 in your browser" />
+      <ProgressText Action="CompJre" Message="Java 21 (Temurin): downloading and checking it - for OpenDJ and the desktop programs" />
+      <ProgressText Action="CompOpenDJ" Message="OpenDJ: downloading and checking it" />
+      <ProgressText Action="CompOpenDJSetup" Message="OpenDJ: creating the directory dc=example,dc=com, with example entries (about a minute)" />
+      <ProgressText Action="CompOpenDJService" Message="OpenDJ: starting it as a service on 127.0.0.1:389, adding the user admin" />
+      <ProgressText Action="CompPhp" Message="PHP 8.4: downloading and checking it - for phpLDAPadmin" />
+      <ProgressText Action="CompPla" Message="phpLDAPadmin: downloading and checking it" />
+      <ProgressText Action="CompWinsw" Message="WinSW: downloading and checking it - runs phpLDAPadmin as a service" />
+      <ProgressText Action="CompPlaSetup" Message="phpLDAPadmin: starting it as a service on http://127.0.0.1:8090/" />
+      <ProgressText Action="CompStudio" Message="Apache Directory Studio: downloading and checking it (about 200 MB)" />
+      <ProgressText Action="CompJXplorer" Message="JXplorer: downloading and checking it" />
+      <ProgressText Action="CompLdapAdmin" Message="LDAP Admin: downloading and checking it" />
+      <ProgressText Action="CompConnect" Message="Telling ldap what is installed (C:\ProgramData\ldap\env)" />
+      <ProgressText Action="CompRemoveOpenDJ" Message="OpenDJ: stopping and removing its service (its data stays)" />
+      <ProgressText Action="CompRemovePla" Message="phpLDAPadmin: stopping and removing it" />
+      <ProgressText Action="CompRemoveStudio" Message="Removing Apache Directory Studio" />
+      <ProgressText Action="CompRemoveBrowsers" Message="Removing JXplorer and LDAP Admin" />
+      <ProgressText Action="CompCleanup" Message="Removing Java, PHP and WinSW if nothing uses them any more" />
+      <ProgressText Action="CompRollbackOpenDJ" Message="Undoing the OpenDJ setup" />
+      <ProgressText Action="CompRollbackPla" Message="Undoing the phpLDAPadmin setup" />
+      <ProgressText Action="CompRollbackStudio" Message="Undoing the Apache Directory Studio setup" />
+      <ProgressText Action="CompRollbackBrowsers" Message="Undoing the JXplorer and LDAP Admin setup" />
+
+      <!-- A components step failed (Windows Installer's own text names no
+           cause and no way out). [2] is the step's action. -->
+      <Error Id="1722" Message="Setting up one of the components you ticked failed ([2]), so setup is undoing the install. What went wrong is at the end of C:\ProgramData\ldap\logs\setup.log. Every component is downloaded during setup: on a PC without internet, run setup again and untick them on the Components page." />
+
+      <Dialog Id="ComponentsDlg" Width="370" Height="270" Title="!(loc.CustomizeDlg_Title)">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.CustomizeDlgBannerBitmap)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="210" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Servers and tools" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="What ldap talks to and starts. Untick what you do not want." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <Control Id="Intro" Type="Text" X="20" Y="50" Width="330" Height="20" NoPrefix="yes"
+                 Text="Setup downloads what is ticked from each project (internet needed) and checks every download against a fixed checksum." />
+
+        <Control Id="BoxOpenDJ" Type="CheckBox" X="20" Y="72" Width="330" Height="12" Property="WANT_OPENDJ" CheckBoxValue="1"
+                 Text="&amp;OpenDJ directory server" />
+        <Control Id="TextOpenDJ" Type="Text" X="34" Y="85" Width="316" Height="20" NoPrefix="yes"
+                 Text="An LDAP server on this PC (127.0.0.1:389) for ldap, with example entries. Java included. Its data stays on uninstall." />
+        <Control Id="BoxPla" Type="CheckBox" X="20" Y="112" Width="330" Height="12" Property="WANT_PLA" CheckBoxValue="1"
+                 Text="&amp;phpLDAPadmin" />
+        <Control Id="TextPla" Type="Text" X="34" Y="125" Width="316" Height="20" NoPrefix="yes"
+                 Text="A web page to browse and edit the directory, http://127.0.0.1:8090/. PHP included." />
+        <Control Id="BoxStudio" Type="CheckBox" X="20" Y="150" Width="330" Height="12" Property="WANT_STUDIO" CheckBoxValue="1"
+                 Text="Apache Directory &amp;Studio" />
+        <Control Id="TextStudio" Type="Text" X="34" Y="163" Width="316" Height="20" NoPrefix="yes"
+                 Text="A full desktop LDAP browser and editor (about 200 MB)." />
+        <Control Id="BoxBrowsers" Type="CheckBox" X="20" Y="186" Width="330" Height="12" Property="WANT_BROWSERS" CheckBoxValue="1"
+                 Text="&amp;JXplorer and LDAP Admin" />
+        <Control Id="TextBrowsers" Type="Text" X="34" Y="199" Width="316" Height="20" NoPrefix="yes"
+                 Text="Two small desktop LDAP browsers. ldap's GUI page starts all three programs." />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="AddLocal" Value="OpenDJ" Condition="WANT_OPENDJ" />
+          <Publish Event="Remove" Value="OpenDJ" Condition="NOT WANT_OPENDJ" />
+          <Publish Event="AddLocal" Value="PhpLdapAdmin" Condition="WANT_PLA" />
+          <Publish Event="Remove" Value="PhpLdapAdmin" Condition="NOT WANT_PLA" />
+          <Publish Event="AddLocal" Value="Studio" Condition="WANT_STUDIO" />
+          <Publish Event="Remove" Value="Studio" Condition="NOT WANT_STUDIO" />
+          <Publish Event="AddLocal" Value="Browsers" Condition="WANT_BROWSERS" />
+          <Publish Event="Remove" Value="Browsers" Condition="NOT WANT_BROWSERS" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
 
       <Dialog Id="DetailProgressDlg" Width="370" Height="270" Title="!(loc.ProgressDlg_Title)" Modeless="yes">
         <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.ProgressDlgBannerBitmap)" />
@@ -65,10 +161,10 @@
 
         <Control Id="StepsInstall" Type="Text" X="20" Y="52" Width="330" Height="92" NoPrefix="yes" Hidden="yes"
                  ShowCondition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot;"
-                 Text="Setup does this, in order:&#xD;&#xA;1. Stops ldap if it is running, so its files can be replaced&#xD;&#xA;2. Removes an earlier version of ldap, if there is one&#xD;&#xA;3. Copies ldap-backend.exe and its web page to [INSTALLFOLDER]&#xD;&#xA;4. Registers ldap to start at every user's logon, without a window&#xD;&#xA;5. Adds Start &gt; ldap &gt; LDAP, a link to the page&#xD;&#xA;6. Starts ldap and opens http://127.0.0.1:3300 in your browser" />
+                 Text="Setup does this, in order:&#xD;&#xA;1. Stops ldap if it is running, so its files can be replaced&#xD;&#xA;2. Removes an earlier version of ldap, if there is one&#xD;&#xA;3. Copies ldap-backend.exe and its web page to [INSTALLFOLDER]&#xD;&#xA;4. Registers ldap to start at every user's logon, without a window&#xD;&#xA;5. Adds Start &gt; ldap &gt; LDAP, a link to the page&#xD;&#xA;6. Downloads and sets up the servers and tools you ticked&#xD;&#xA;7. Starts ldap and opens http://127.0.0.1:3300 in your browser" />
         <Control Id="StepsRemove" Type="Text" X="20" Y="52" Width="330" Height="92" NoPrefix="yes" Hidden="yes"
                  ShowCondition="WixUI_InstallMode = &quot;Remove&quot;"
-                 Text="Setup does this, in order:&#xD;&#xA;1. Stops your running ldap (other users' copies end when they log off)&#xD;&#xA;2. Removes the logon entry and Start &gt; ldap&#xD;&#xA;3. Deletes [INSTALLFOLDER]&#xD;&#xA;&#xD;&#xA;Each user's settings (%APPDATA%\ldap\env) and logs stay." />
+                 Text="Setup does this, in order:&#xD;&#xA;1. Stops your running ldap (other users' copies end when they log off)&#xD;&#xA;2. Removes the logon entry and Start &gt; ldap&#xD;&#xA;3. Removes the servers and tools it set up, and their services&#xD;&#xA;4. Deletes [INSTALLFOLDER]&#xD;&#xA;&#xD;&#xA;Stay: each user's settings (%APPDATA%\ldap\env), OpenDJ's directory data and the passwords (C:\ProgramData\ldap)." />
 
         <Control Id="NowLabel" Type="Text" X="20" Y="152" Width="40" Height="12" NoPrefix="yes" Text="Now:" />
         <Control Id="ActionText" Type="Text" X="60" Y="152" Width="290" Height="12" NoPrefix="yes">
@@ -101,15 +197,19 @@
       <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
       <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="WixUIValidatePath_$(sys.BUILDARCHSHORT)" Order="2" Condition="NOT WIXUI_DONTVALIDATEPATH" />
       <Publish Dialog="InstallDirDlg" Control="Next" Event="SpawnDialog" Value="InvalidDirDlg" Order="3" Condition="NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID&lt;&gt;&quot;1&quot;" />
-      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="4" Condition="WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID=&quot;1&quot;" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="ComponentsDlg" Order="4" Condition="WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID=&quot;1&quot;" />
+
+      <Publish Dialog="ComponentsDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Condition="NOT Installed" />
+      <Publish Dialog="ComponentsDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1" />
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2" />
 
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="1" Condition="NOT Installed" />
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="ComponentsDlg" Order="1" Condition="NOT Installed OR WixUI_InstallMode = &quot;Change&quot;" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH AND WixUI_InstallMode &lt;&gt; &quot;Change&quot;" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />
 
       <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="ChangeButton" Event="NewDialog" Value="ComponentsDlg" />
       <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
       <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
       <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
