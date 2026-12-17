@@ -182,6 +182,31 @@
       nixosModules.default = import ./nix/nixos-module.nix self;
       homeManagerModules.default = import ./nix/hm-module.nix self;
 
+      # The NixOS install in a VM (nix/vm-test.nix), and the module refusing
+      # a password in `settings` (the Nix store is world-readable).
+      #   nix build .#checks.x86_64-linux.nixos-module -L
+      checks.${system} = {
+        nixos-module = pkgs.testers.runNixOSTest (import ./nix/vm-test.nix self);
+        nixos-module-refuses-password =
+          let
+            sys = nixpkgs.lib.nixosSystem {
+              inherit system;
+              modules = [
+                self.nixosModules.default
+                {
+                  boot.loader.grub.enable = false;
+                  fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+                  system.stateVersion = "26.05";
+                  services.ldap-app.enable = true;
+                  services.ldap-app.settings.LDAP_APP_ADMIN_PASSWORD = "x";
+                }
+              ];
+            };
+            refused = builtins.any (a: !a.assertion) sys.config.assertions;
+          in
+          assert refused; pkgs.runCommand "ldap-app-refuses-password" { } "touch $out";
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         # No system-wide Rust on this machine: this shell is the only way to
         # build, and it carries the C toolchain too - rustc shells out to `cc`

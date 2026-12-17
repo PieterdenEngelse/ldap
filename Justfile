@@ -240,6 +240,14 @@ dist-windows version="":
 test-install distro="all": dist-linux
     scripts/test-install.sh {{distro}}
 
+# The NixOS install in a VM (nix/vm-test.nix): the module as the README
+# gives it, a lingering user and one who logs in on the console, against
+# a real OpenLDAP in the VM; plus the module refusing a password.
+#
+# Test the NixOS module in a VM.
+test-nixos:
+    nix build .#checks.x86_64-linux.nixos-module .#checks.x86_64-linux.nixos-module-refuses-password -L --no-link --max-jobs 1
+
 # The zip and the MSI (install, upgrade to patch+1, uninstall) under Wine.
 # Wine is not Windows. App on :3394.
 #

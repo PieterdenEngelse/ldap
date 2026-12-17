@@ -66,6 +66,7 @@ install beside the old one.
 | recipe | what |
 |---|---|
 | `just test-install [distro]` | containers with systemd + a user manager: Debian, Ubuntu (.deb), Fedora (dnf), openSUSE (rpm), Arch, and the tarball's install.sh as an ordinary user. App on :3392. |
+| `just test-nixos` | NixOS VM (KVM): the module as the README gives it; alice (linger) and bob (console login, own port via his settings file); page, real OpenLDAP (200, then 502 when stopped), settings file 600 and read, module settings in the unit, user PATH reaches the GUI page, Home page systemctl from inside the unit; plus the password refusal. |
 | `just test-windows` | under Wine: the zip's exe, then the MSI install / upgrade to patch+1 / uninstall. App on :3394. |
 
 Traps they found:
@@ -85,6 +86,9 @@ Traps they found:
   property to taskkill's path first.
 - The test images have no D-Bus/logind: test-install.sh fakes a login
   with drop-ins for `user-runtime-dir@` and `user@` (harness only).
+- VM test harness: `su -` sets no XDG_RUNTIME_DIR (use user_ctl), wait for
+  user@<uid> before asking a freshly logged-in user's manager, and
+  /api/service/run needs the `X-Ldap-App: run` header.
 - Wine puts the all-users Start menu link in the per-user folder; the MSI
   does set ALLUSERS=1.
 
