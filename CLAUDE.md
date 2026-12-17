@@ -31,6 +31,7 @@ nix develop --command just --list
 | `just dev-frontend` | dx dev server on :8199, hot reload (needs `just run`) |
 | `just run` | the backend on 127.0.0.1:3300 |
 | `just probe [url]` | read the root DSE directly, bypassing backend and browser |
+| `just dist` | every installer into `dist/out/` (`dist-linux`: .deb .rpm Arch tarball; `dist-windows`: .msi .zip) - see `docs/install.md` |
 | `just deploy` | install to `~/.local/lib/ldap`; restarts `ldap.service` only if the backend binary changed (starts it if stopped); then `home-manager switch` if home-manager is installed and its built generation differs from the active one |
 
 `cargo build` at the root builds **only** the backend (`default-members`).
@@ -65,7 +66,7 @@ reply that leaves it out.
   answers 502 with the server's own message; the frontend keeps "backend
   unreachable", "directory error" and "empty result" as distinct states.
 - **Credentials come from the environment only** (`~/.config/ldap/env`,
-  chmod 600). Never a file in the repo, never anything Nix copies - store
+  chmod 600, which the binary loads itself; `%APPDATA%\ldap\env` on Windows). Never a file in the repo, never anything Nix copies - store
   paths are world-readable.
 - **The frontend's response types duplicate the backend's** deliberately
   (no shared crate). Every field `Option`, so drift degrades to a blank
@@ -83,4 +84,4 @@ Topic notes go in `docs/claude/`, one file per area, each self-contained.
 
 | file in `docs/claude/` | read it before |
 |---|---|
-| *(none yet)* | |
+| `installers.md` | touching `dist/`, `nix/`, the flake's packages, `envfile.rs`, or anything that assumes systemd, a path, or this box |

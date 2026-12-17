@@ -1,0 +1,20 @@
+# The packages' user unit (.deb, .rpm, Arch): /usr/lib/systemd/user/ldap.service.
+# Per user: each user who wants the app runs
+#   systemctl --user enable --now ldap.service
+# or an administrator turns it on for everyone with
+#   systemctl --global enable ldap.service
+# Settings: ~/.config/ldap/env, which ldap-backend reads itself and writes
+# from the template on first start.
+[Unit]
+Description=ldap web app (loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ldap-backend
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

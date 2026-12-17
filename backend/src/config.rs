@@ -42,7 +42,9 @@ impl Config {
             listen: listen
                 .parse()
                 .with_context(|| format!("LDAP_APP_LISTEN={listen} is not host:port"))?,
-            static_dir: settings::var("LDAP_APP_STATIC_DIR").map(PathBuf::from),
+            static_dir: settings::var("LDAP_APP_STATIC_DIR")
+                .map(PathBuf::from)
+                .or_else(bundled_web),
             ldap_url: settings::var("LDAP_APP_URL").expect("has a default"),
             base_dn: settings::var("LDAP_APP_BASE_DN"),
             starttls: flag("LDAP_APP_STARTTLS")?,
@@ -79,6 +81,17 @@ impl Config {
             None => s,
         }
     }
+}
+
+/// The web bundle the installers put beside the program: `web/` in the
+/// directory of the running binary (symlinks resolved, so /usr/bin/ldap-backend
+/// finds /usr/lib/ldap-app/web). None when it has no index.html - a `cargo
+/// run` from target/ has none, and then the backend serves the API only.
+fn bundled_web() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
+    let web = exe.parent()?.join("web");
+    web.join("index.html").is_file().then_some(web)
 }
 
 /// A rustls config trusting the system's CAs plus every certificate in

@@ -33,11 +33,7 @@ enum Kind {
 /// The argv for a command id, and its kind. None for an id not on the list.
 fn lookup(id: &str) -> Option<(Kind, Vec<String>)> {
     let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    let repo = settings::var("LDAP_APP_REPO_DIR").expect("has a default");
-    // systemd-run wants a normalized path; the default ends in backend/..
-    let repo = std::fs::canonicalize(&repo)
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or(repo);
+    let repo = repo_dir();
     let job = |recipe: &str| {
         let mut a = v(&[
             "systemd-run",
@@ -112,6 +108,39 @@ fn lookup(id: &str) -> Option<(Kind, Vec<String>)> {
     })
 }
 
+/// Why a command of this kind cannot run in this copy, if it cannot. The
+/// commands are systemd's, so they need Linux; deploy and install-service
+/// also need the source checkout, which an installed package does not have.
+fn unavailable(kind: Kind) -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return Some(
+            "Not on this system: these commands are systemd's. On Windows the app starts \
+             at logon (the Run key the installer set); stop it in Task Manager \
+             (ldap-backend.exe), update it with a newer installer."
+                .to_string(),
+        );
+    }
+    if kind == Kind::Detached {
+        let repo = repo_dir();
+        if !std::path::Path::new(&repo).join("Justfile").is_file() {
+            return Some(format!(
+                "No source checkout at {repo} (LDAP_APP_REPO_DIR): this copy was installed \
+                 from a package. Update it with a newer package instead."
+            ));
+        }
+    }
+    None
+}
+
+/// LDAP_APP_REPO_DIR, normalized: systemd-run wants that, and the default
+/// ends in backend/..
+fn repo_dir() -> String {
+    let repo = settings::var("LDAP_APP_REPO_DIR").expect("has a default");
+    std::fs::canonicalize(&repo)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or(repo)
+}
+
 #[derive(Debug, Serialize)]
 pub struct Ran {
     /// The command line exactly as run.
@@ -126,6 +155,14 @@ pub struct Ran {
 pub async fn run(id: &str) -> Result<Ran, String> {
     let (kind, argv) = lookup(id).ok_or_else(|| format!("no command {id:?}"))?;
     let command = argv.join(" ");
+    if let Some(why) = unavailable(kind) {
+        return Ok(Ran {
+            command,
+            state: "failed",
+            exit: None,
+            output: why,
+        });
+    }
     if kind == Kind::SelfStop {
         tokio::spawn(async move {
             // Time for the reply to leave before systemd stops this process.

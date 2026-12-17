@@ -20,7 +20,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         name: "LDAP_APP_STATIC_DIR",
         default: None,
-        help: "Directory holding the built web bundle (index.html). Unset: API only.",
+        help: "Directory holding the built web bundle (index.html). Unset: web/ beside the program, where every installer puts it; without one there, API only.",
     },
     Setting {
         name: "LDAP_APP_URL",

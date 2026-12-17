@@ -10,3 +10,6 @@
 # builds the frontend without ever running npm.
 /frontend/fro/node_modules
 __pycache__/
+/dist/stage
+/dist/gen
+/dist/out

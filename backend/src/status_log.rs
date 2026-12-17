@@ -28,10 +28,16 @@ const SHOW: usize = 100;
 static LAST: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 /// LDAP_APP_LOG_DIR, else $XDG_STATE_HOME/ldap/logs, else
-/// ~/.local/state/ldap/logs - state the app keeps, not configuration.
+/// ~/.local/state/ldap/logs - state the app keeps, not configuration. On
+/// Windows %LOCALAPPDATA%\ldap\logs.
 pub fn dir() -> PathBuf {
     if let Some(d) = settings::var("LDAP_APP_LOG_DIR") {
         return PathBuf::from(d);
+    }
+    if cfg!(windows) {
+        if let Some(d) = std::env::var_os("LOCALAPPDATA").filter(|d| !d.is_empty()) {
+            return PathBuf::from(d).join("ldap").join("logs");
+        }
     }
     let base = std::env::var("XDG_STATE_HOME")
         .ok()
@@ -42,7 +48,7 @@ pub fn dir() -> PathBuf {
                 .ok()
                 .map(|h| PathBuf::from(h).join(".local/state"))
         })
-        .unwrap_or_else(|| PathBuf::from("/tmp"));
+        .unwrap_or_else(std::env::temp_dir);
     base.join("ldap/logs")
 }
 

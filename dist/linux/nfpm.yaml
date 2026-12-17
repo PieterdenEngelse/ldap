@@ -1,0 +1,55 @@
+# nfpm: .deb (Debian, Ubuntu), .rpm (Fedora, RHEL and clones, openSUSE) and
+# .pkg.tar.zst (Arch). `just dist-linux` runs it from the repo root after
+# staging dist/stage/linux; $LDAP_APP_VERSION and $LDAP_APP_RELEASE come
+# from there.
+name: ldap-app
+arch: amd64
+platform: linux
+version: ${LDAP_APP_VERSION}
+release: ${LDAP_APP_RELEASE}
+section: admin
+priority: optional
+maintainer: "ldap-app <ldap-app@localhost>"
+description: |-
+  Web app over an OpenLDAP directory.
+  A per-user service on 127.0.0.1:3300: one static binary with its web
+  page beside it, and a systemd user unit each user enables for themselves.
+vendor: ldap-app
+license: MIT
+contents:
+  # Owned, so rpm removes them (openSUSE left an empty /usr/lib/ldap-app).
+  - dst: /usr/lib/ldap-app
+    type: dir
+    file_info:
+      mode: 0755
+  - dst: /usr/share/doc/ldap-app
+    type: dir
+    file_info:
+      mode: 0755
+  - src: dist/stage/linux/ldap-backend
+    dst: /usr/lib/ldap-app/ldap-backend
+    file_info:
+      mode: 0755
+  # web/ beside the binary is where it looks (backend/src/config.rs).
+  - src: dist/stage/linux/web/
+    dst: /usr/lib/ldap-app/web
+    type: tree
+  - src: /usr/lib/ldap-app/ldap-backend
+    dst: /usr/bin/ldap-backend
+    type: symlink
+  - src: dist/linux/ldap.service
+    dst: /usr/lib/systemd/user/ldap.service
+    file_info:
+      mode: 0644
+  - src: dist/stage/linux/install.md
+    dst: /usr/share/doc/ldap-app/install.md
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: dist/linux/postinstall.sh
+rpm:
+  # Fedora 45's rpm refuses an unsigned package. The key is made once by
+  # `just signing-key` and kept outside the repo; users import
+  # ldap-app.asc (the public half) with `rpm --import`.
+  signature:
+    key_file: ${LDAP_APP_SIGNING_KEY}

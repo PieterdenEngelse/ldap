@@ -149,6 +149,115 @@ install-service:
     systemctl --user daemon-reload
     systemctl --user enable ldap.service
 
+# ---------------------------------------------------------------------------
+# Installers (docs/install.md says what each one does on the target machine,
+# docs/claude/installers.md how they are built). Everything ships from the
+# flake's release packages, never from target/: `nix build` sees only what
+# git knows, so an untracked file cannot leak into a release.
+
+# Stage the Linux release: static binary, web bundle, install doc.
+dist-stage-linux:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    nix build .#ldap-app -o result-app
+    rm -rf dist/stage/linux && mkdir -p dist/stage/linux
+    install -m755 result-app/lib/ldap-app/ldap-backend dist/stage/linux/ldap-backend
+    cp -r result-app/lib/ldap-app/web dist/stage/linux/web
+    chmod -R u+w dist/stage/linux/web
+    cp docs/install.md dist/stage/linux/install.md
+
+# The key that signs the .rpm, made once. The private half stays outside
+# the repo and outside the Nix store (~/.local/share/ldap-app/signing,
+# owner-only, no passphrase so `just dist` runs unattended); the public half
+# is dist/linux/ldap-app.asc, committed and shipped beside the packages.
+# Losing the private key means a new key that every user imports again.
+#
+# Make the package signing key (once).
+signing-key:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$HOME/.local/share/ldap-app/signing
+    if [ -f "$dir/private.asc" ]; then echo "kept the existing key in $dir"; exit 0; fi
+    install -d -m 700 "$dir" "$dir/gnupg"
+    export GNUPGHOME=$dir/gnupg
+    gpg --batch --quiet --pinentry-mode loopback --passphrase '' \
+        --quick-gen-key "ldap-app packages" rsa4096 sign never
+    fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+    (umask 077 && gpg --batch --armor --pinentry-mode loopback --passphrase '' --export-secret-keys "$fpr" > "$dir/private.asc")
+    gpg --batch --armor --export "$fpr" > dist/linux/ldap-app.asc
+    echo "key $fpr: private in $dir, public in dist/linux/ldap-app.asc"
+
+# .deb, .rpm and Arch packages (nfpm) and the per-user tarball, into dist/out.
+# `release` is the package release number.
+#
+# Build the Linux packages and tarball into dist/out.
+dist-linux release="1": dist-stage-linux
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    mkdir -p dist/out
+    key=$HOME/.local/share/ldap-app/signing/private.asc
+    [ -f "$key" ] || { echo "no signing key: run just signing-key first" >&2; exit 1; }
+    for p in deb rpm archlinux; do
+        LDAP_APP_VERSION=$v LDAP_APP_RELEASE={{release}} LDAP_APP_SIGNING_KEY=$key \
+            nfpm package --config dist/linux/nfpm.yaml --packager $p --target dist/out/
+    done
+    cp dist/linux/ldap-app.asc dist/out/
+    t=ldap-app-$v-x86_64-linux; d=dist/stage/$t
+    rm -rf "$d" && mkdir -p "$d"
+    cp -r dist/stage/linux/ldap-backend dist/stage/linux/web dist/stage/linux/install.md \
+        dist/linux/install.sh dist/linux/ldap.user.service "$d/"
+    tar -C dist/stage --owner=0 --group=0 -czf dist/out/$t.tar.gz $t
+    ls -l dist/out
+
+# The Windows MSI and zip into dist/out. The MSI is built here on Linux by
+# wixl. `version` overrides the MSI's ProductVersion only (for testing an
+# upgrade); the program inside is the same.
+#
+# Build the Windows MSI and zip into dist/out.
+dist-windows version="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v="{{version}}"; [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    nix build .#ldap-app-windows -o result-windows
+    nix build .#ldap-app-ui -o result-ui
+    rm -rf dist/stage/windows && mkdir -p dist/stage/windows dist/gen dist/out
+    install -m644 result-windows/bin/ldap-backend.exe dist/stage/windows/ldap-backend.exe
+    cp -rL result-ui dist/stage/windows/web && chmod -R u+w dist/stage/windows/web
+    python3 scripts/wix-tree.py dist/stage/windows/web WEBFOLDER WebFiles > dist/gen/wix-web.wxs
+    wixl -a x64 -D Version=$v -o dist/out/ldap-$v-x64.msi dist/windows/ldap.wxs dist/gen/wix-web.wxs
+    # The zip, for running without installing: unzip anywhere, start
+    # ldap-backend.exe (docs/install.md).
+    z=$PWD/dist/out/ldap-$v-windows-x64.zip; rm -f "$z"
+    (cd dist/stage/windows && zip -qr "$z" ldap-backend.exe web) && zip -qj "$z" docs/install.md dist/windows/LDAP.url
+    ls -l dist/out/ldap-$v-*
+
+# Install tests in containers with systemd and a real user manager (Debian,
+# Ubuntu, Fedora, openSUSE, Arch, the tarball). Rootless podman; images
+# shared with glpi-inv in ~/.cache/glpi-inv-containers. App on :3392.
+#
+# Test the Linux installers in containers: debian ubuntu fedora opensuse arch tarball, or all.
+test-install distro="all": dist-linux
+    scripts/test-install.sh {{distro}}
+
+# The zip and the MSI (install, upgrade to patch+1, uninstall) under Wine.
+# Wine is not Windows. App on :3394.
+#
+# Test the Windows installers under Wine.
+test-windows:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    up=${v%.*}.$(( ${v##*.} + 1 ))
+    just dist-windows "$up" && just dist-windows
+    LDAP_UPGRADE_VERSION=$up nix shell --inputs-from . nixpkgs#wineWow64Packages.stable nixpkgs#unzip nixpkgs#curl \
+        --command scripts/test-windows.sh
+    rm -f dist/out/ldap-$up-*
+
+# Every installer, with SHA256SUMS, into dist/out.
+dist: dist-linux dist-windows
+    cd dist/out && rm -f SHA256SUMS && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
 clean:
     cargo clean
     rm -rf frontend/fro/dist

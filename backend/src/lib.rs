@@ -7,6 +7,7 @@ pub mod api;
 pub mod config;
 pub mod directory;
 pub mod ds389;
+pub mod envfile;
 pub mod gui;
 pub mod parts;
 pub mod service;

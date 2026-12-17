@@ -1,0 +1,16 @@
+# The tarball's user unit: install.sh puts it in ~/.config/systemd/user/.
+# Same place as the repo's systemd/ldap.service (what `just deploy` uses),
+# without EnvironmentFile=: ldap-backend reads ~/.config/ldap/env itself.
+[Unit]
+Description=ldap web app (loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/ldap/ldap-backend
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
