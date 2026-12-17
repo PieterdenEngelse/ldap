@@ -43,6 +43,11 @@ The unit name stays `ldap.service`: service.rs drives it from the Home page.
   template on first start. systemd's
   `EnvironmentFile=` in the repo's `systemd/ldap.service` is now redundant
   but harmless.
+- `system.rs` (`GET /api/system`): the OS, systemd or not, and what the
+  MSI set up - read from the machine env file, which the components
+  script rewrites from what exists. On Windows the header shows OpenDJ
+  instead of OpenLDAP and 389 DS, Home a Windows tile instead of systemd,
+  and the GUI page points at the installer.
 - `config.rs`: `LDAP_APP_STATIC_DIR` unset means `web/` beside the
   (symlink-resolved) binary. Every installer lays it out that way.
 - `service.rs`: deploy / install-service need a checkout with a Justfile

@@ -7,8 +7,8 @@ use crate::pages::{
     AppLog, AuthenticationSub, AuthorisationSub, Commands, CommandsSide, Concept,
     ConceptPerformance, Config, ConfigTopic, ConnectingPage, DistributedDirectories,
     DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic, Log, Monitor, MonitorTopic,
-    ObjectClasses, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, Schema, Security,
-    SecurityTopic, TextFormat, TextFormatTopic,
+    ObjectClasses, OpenDj, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, Schema,
+    Security, SecurityTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -51,6 +51,8 @@ pub enum Route {
         OpenLdap {},
         #[route("/openldap/:topic")]
         OpenLdapTopic { topic: String },
+        #[route("/opendj")]
+        OpenDj {},
         #[route("/389-ds")]
         Ds389 {},
         #[route("/389-ds/:topic")]
@@ -94,8 +96,19 @@ pub fn App() -> Element {
     }
 }
 
+/// GET /api/system, fetched once by the layout and shared: the OS, and on
+/// Windows what the MSI set up. None until it answers, or when it fails -
+/// the pages then keep their Linux form, as before the endpoint existed.
+pub fn use_system() -> Option<crate::api::System> {
+    let r = use_context::<Resource<Result<crate::api::System, String>>>();
+    let v = r.read().as_ref().and_then(|r| r.as_ref().ok()).cloned();
+    v
+}
+
 #[component]
 fn Layout() -> Element {
+    let system = use_resource(crate::api::system);
+    use_context_provider(|| system);
     rsx! {
         div { class: "flex min-h-screen flex-col bg-base-200 text-base-content",
             Header {}

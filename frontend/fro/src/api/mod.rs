@@ -307,6 +307,47 @@ pub async fn ds389_start() -> Result<String, String> {
     }
 }
 
+/// GET /api/system. Mirrors the backend's `system::System`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct System {
+    /// "linux", "windows", "macos", ...
+    pub os: Option<String>,
+    pub systemd: Option<bool>,
+    /// The Windows machine-wide settings file.
+    pub machine_settings: Option<String>,
+    #[serde(default)]
+    pub installed: Installed,
+}
+
+impl System {
+    pub fn windows(&self) -> bool {
+        self.os.as_deref() == Some("windows")
+    }
+}
+
+/// What the Windows MSI set up. Mirrors the backend's `system::Installed`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct Installed {
+    #[serde(default)]
+    pub opendj: bool,
+    #[serde(default)]
+    pub phpldapadmin: bool,
+    #[serde(default)]
+    pub studio: bool,
+    /// JXplorer and LDAP Admin.
+    #[serde(default)]
+    pub browsers: bool,
+    pub opendj_url: Option<String>,
+    pub opendj_base_dn: Option<String>,
+    pub phpldapadmin_url: Option<String>,
+    pub opendj_folder: Option<String>,
+    pub credentials_file: Option<String>,
+}
+
+pub async fn system() -> Result<System, String> {
+    get_json("/api/system").await
+}
+
 pub async fn gui_list() -> Result<Vec<GuiProgram>, String> {
     get_json("/api/gui").await
 }

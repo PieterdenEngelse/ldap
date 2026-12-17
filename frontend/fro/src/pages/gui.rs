@@ -39,7 +39,7 @@ const DESKTOP: [Program; 5] = [
             "pkgs.apache-directory-studio, wrapped to disable TLS 1.3 (First start, step 3)",
             "not packaged: the download from directory.apache.org/studio",
             "not packaged: the download from directory.apache.org/studio",
-            "installer from directory.apache.org/studio",
+            "the ldap installer: tick Apache Directory Studio (with its own Java); or the download from directory.apache.org/studio",
         ],
         first_start: &[
             "On a new workspace a Welcome tab fills the window, and may be blank: close it with the x on its tab. Under it is the LDAP perspective - LDAP Browser view top left, Connections view bottom left, its tab so narrow it may read Conne. If something else shows: Window > Open Perspective > Other... > LDAP.",
@@ -65,7 +65,7 @@ const DESKTOP: [Program; 5] = [
             "pkgs.jxplorer",
             "jxplorer",
             "not packaged: the download from jxplorer.org",
-            "installer from jxplorer.org",
+            "the ldap installer: tick JXplorer and LDAP Admin (with Java); or the installer from jxplorer.org",
         ],
         first_start: &[],
     },
@@ -81,7 +81,7 @@ const DESKTOP: [Program; 5] = [
             "-",
             "-",
             "-",
-            "download from ldapadmin.org",
+            "the ldap installer: tick JXplorer and LDAP Admin; or the download from ldapadmin.org",
         ],
         first_start: &[],
     },
@@ -132,7 +132,7 @@ const WEB: [Program; 4] = [
             "not in nixpkgs",
             "phpldapadmin",
             "phpldapadmin",
-            "-",
+            "the ldap installer: tick phpLDAPadmin (with PHP; served on http://127.0.0.1:8090/)",
         ],
         first_start: &[],
     },
@@ -188,6 +188,18 @@ const WEB: [Program; 4] = [
 
 const SYSTEMS: [&str; 4] = ["NixOS", "Debian / Ubuntu", "Fedora", "Windows"];
 
+/// Apache Directory Studio's first start on Windows against the OpenDJ the
+/// ldap installer set up: no TLS (loopback only), and its admin account.
+/// Shown instead of the OpenLDAP steps when the installer set OpenDJ up.
+const STUDIO_OPENDJ: [&str; 6] = [
+    "Start it with its name on this page (or ApacheDirectoryStudio.exe in the components folder of the install folder): it runs on the Java the installer put beside it. On a new workspace a Welcome tab fills the window, and may be blank: close it with the x on its tab. Under it is the LDAP perspective - LDAP Browser view top left, Connections view bottom left.",
+    "Start the New Connection wizard: the New Connection... button, first in the Connections view's toolbar.",
+    "Network Parameter page: a Connection name, Hostname 127.0.0.1, Port 389, Encryption method No encryption - the installer's OpenDJ listens on this PC only, so nothing crosses a network. Check Network Parameter, then Next.",
+    "Authentication page: Simple Authentication, Bind DN or user uid=admin,dc=example,dc=com, Bind password OPENDJ_ADMIN_PASSWORD from C:\\ProgramData\\ldap\\credentials.txt - only administrators can read that file: open it from Notepad started as administrator. A wrong password shows LDAP result code 49 - invalidCredentials.",
+    "Save password is on and keeps the password as plain text in the workspace's connections.xml: turn it off to be asked at each connect. Check Authentication, then Finish.",
+    "The connection opens: the LDAP Browser view shows the DIT with dc=example,dc=com under it - ou=People holds the 20 example people OpenDJ's setup made. Select an entry to edit it in the Entry editor.",
+];
+
 /// Where programs on this page overlap, when to use one rather than the
 /// other: program id, the modal's opening paragraph.
 const WHEN: [(&str, &str); 3] = [
@@ -215,6 +227,14 @@ pub fn program(id: &str) -> Option<&'static Program> {
 /// The info button that opens a program's details.
 #[component]
 pub fn GuiInfo(g: &'static Program) -> Element {
+    let system = crate::app::use_system();
+    let windows = system.as_ref().is_some_and(|s| s.windows());
+    let opendj = system.as_ref().is_some_and(|s| s.installed.opendj);
+    let steps: Vec<&'static str> = if g.id == "directory-studio" && opendj {
+        STUDIO_OPENDJ.to_vec()
+    } else {
+        g.first_start.to_vec()
+    };
     rsx! {
         InfoButton { title: g.name.to_string(), wide: !g.first_start.is_empty(),
             div { class: if g.first_start.is_empty() { "" } else { "grid gap-x-8 lg:grid-cols-2" },
@@ -241,7 +261,12 @@ pub fn GuiInfo(g: &'static Program) -> Element {
                 tbody {
                     for (s , i) in SYSTEMS.iter().zip(g.install.iter()) {
                         tr { key: "{s}",
-                            td { class: "w-32 align-top font-medium", "{s}" }
+                            td { class: "w-32 align-top font-medium",
+                                "{s}"
+                                if windows && *s == "Windows" {
+                                    div { class: "font-normal text-base-content/60", "this PC" }
+                                }
+                            }
                             td { class: "align-top break-words font-mono text-base-content/80", "{i}" }
                         }
                     }
@@ -254,13 +279,22 @@ pub fn GuiInfo(g: &'static Program) -> Element {
             if !g.first_start.is_empty() {
                 div {
                     h4 { class: "{H4} mt-4 lg:mt-0", "First start" }
+                    if opendj && g.id == "directory-studio" {
+                        p { class: "mt-1 text-sm leading-relaxed text-base-content/80",
+                            "With the OpenDJ the ldap installer set up on this PC:"
+                        }
+                    }
                     ol { class: "mt-1 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-base-content/80",
-                        for (i , step) in g.first_start.iter().enumerate() {
+                        for (i , step) in steps.iter().enumerate() {
                             li { key: "{i}", "{step}" }
                         }
                     }
                     p { class: "mt-2 {NOTE_CLASS}",
-                        "Each step checked against Studio 2.0.0-M17 and OpenLDAP 2.6 on 2026-12-12: the wizard, the dialogs and their errors as Studio shows them, and the server's log for what reached it."
+                        if opendj && g.id == "directory-studio" {
+                            "The dialogs as checked against Studio 2.0.0-M17 and OpenLDAP 2.6 on 2026-12-12; the address, account and example entries are the installer's OpenDJ setup, checked 2026-12-17."
+                        } else {
+                            "Each step checked against Studio 2.0.0-M17 and OpenLDAP 2.6 on 2026-12-12: the wizard, the dialogs and their errors as Studio shows them, and the server's log for what reached it."
+                        }
                     }
                 }
             }
@@ -275,6 +309,17 @@ pub fn GuiInfo(g: &'static Program) -> Element {
 #[component]
 fn GuiName(g: &'static Program, here: Option<GuiProgram>) -> Element {
     let mut result = use_signal(|| None::<Result<String, String>>);
+    // The four the Windows installer can set up: on Windows, say so.
+    let from_installer = crate::app::use_system().is_some_and(|s| s.windows())
+        && ["directory-studio", "jxplorer", "ldap-admin", "phpldapadmin"].contains(&g.id);
+    let missing_title = if from_installer {
+        format!(
+            "Not installed here: tick {} in the ldap installer (Settings > Apps > ldap > Modify), or click for {}",
+            g.name, g.site
+        )
+    } else {
+        format!("Not installed here: get {} from {}", g.name, g.site)
+    };
     let action = here.as_ref().and_then(|h| h.action.clone());
     let runs_here = here.as_ref().is_some_and(|h| h.runs_here);
     let target = here.and_then(|h| h.target).unwrap_or_default();
@@ -306,10 +351,14 @@ fn GuiName(g: &'static Program, here: Option<GuiProgram>) -> Element {
                     href: "{g.site}",
                     target: "_blank",
                     rel: "noopener",
-                    title: "Not installed here: get {g.name} from {g.site}",
+                    title: "{missing_title}",
                     "{g.name}"
                 }
-                div { class: "text-xs text-base-content/60", "not installed: opens its download page" }
+                if from_installer {
+                    div { class: "text-xs text-base-content/60", "not installed: tick it in the ldap installer" }
+                } else {
+                    div { class: "text-xs text-base-content/60", "not installed: opens its download page" }
+                }
             },
             _ => rsx! { span { class: "font-medium", "{g.name}" } },
         }

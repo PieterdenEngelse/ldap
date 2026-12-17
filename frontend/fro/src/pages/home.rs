@@ -8,6 +8,7 @@ use dioxus_router::Link;
 #[component]
 pub fn Home() -> Element {
     let health = use_resource(api::health);
+    let windows = crate::app::use_system().is_some_and(|s| s.windows());
 
     rsx! {
         p { class: "mb-4 text-sm text-base-content/80",
@@ -146,8 +147,76 @@ pub fn Home() -> Element {
                 }
             }
         }
-            SystemdTile { health }
+            // Windows has no systemd: the app starts at logon from the
+            // registry instead, and the tile says so.
+            if windows {
+                WindowsTile {}
+            } else {
+                SystemdTile { health }
+            }
             super::connecting::ConnectingTile {}
+        }
+    }
+}
+
+/// How the app runs on Windows, in place of the systemd tile: started at
+/// logon by the MSI's Run value, settings in two files, and what the
+/// installer's Servers and tools page set up here.
+#[component]
+fn WindowsTile() -> Element {
+    let system = crate::app::use_system().unwrap_or_default();
+    let i = &system.installed;
+    let mut set_up: Vec<&str> = Vec::new();
+    if i.opendj {
+        set_up.push("OpenDJ");
+    }
+    if i.phpldapadmin {
+        set_up.push("phpLDAPadmin");
+    }
+    if i.studio {
+        set_up.push("Apache Directory Studio");
+    }
+    if i.browsers {
+        set_up.push("JXplorer and LDAP Admin");
+    }
+    let summary = if set_up.is_empty() {
+        "The app starts at every logon, without a window. No servers or tools from the installer are set up here.".to_string()
+    } else {
+        format!(
+            "The app starts at every logon, without a window. Set up by its installer: {}.",
+            set_up.join(", ")
+        )
+    };
+    let machine = system
+        .machine_settings
+        .clone()
+        .unwrap_or_else(|| r"C:\ProgramData\ldap\env".to_string());
+    rsx! {
+        div { class: "card max-w-xl bg-base-100 shadow",
+            div { class: "card-body",
+                div { class: "flex items-center gap-2",
+                    h2 { class: "card-title", "Windows" }
+                    InfoButton {
+                        title: "The app on Windows",
+                        body: "The MSI installs the app for every user of this PC and registers it in HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run, so it starts at each user's logon, in that user's session, without a window - it can then start desktop programs for the GUI page, which a Windows service could not. Each user's copy serves this page on 127.0.0.1:3300.\n\nThere is no deploy step: an upgrade is the newer MSI, run as administrator. It stops your running copy, replaces it and starts it again.",
+                        h4 { class: "mt-4 text-sm font-semibold", "Settings" }
+                        p { class: INFO_PARA_CLASS,
+                            "Your own file, %APPDATA%\\ldap\\env, written with every setting commented out on the first start. After it, the machine-wide {machine}, which the installer writes for everyone: the servers and tools it set up. A setting in your file wins. Restart the app after a change: end ldap-backend.exe in Task Manager, then Start > ldap > LDAP - or log off and on."
+                        }
+                        h4 { class: "mt-4 text-sm font-semibold", "Servers and tools" }
+                        p { class: INFO_PARA_CLASS,
+                            "The installer's checkboxes: OpenDJ, phpLDAPadmin, Apache Directory Studio, JXplorer and LDAP Admin. Change them under Settings > Apps > ldap > Modify. What setup did, and why a step failed: C:\\ProgramData\\ldap\\logs\\setup.log."
+                        }
+                    }
+                }
+                p { class: "text-sm text-base-content/80", "{summary}" }
+                if i.opendj {
+                    p { class: "text-sm",
+                        Link { class: "link link-primary", to: Route::OpenDj {}, "OpenDJ" }
+                        span { class: "text-base-content/80", " - the directory on this PC" }
+                    }
+                }
+            }
         }
     }
 }
