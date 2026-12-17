@@ -20,16 +20,26 @@
   <Package Name="ldap" Language="1033" Version="$(var.Version)" Manufacturer="ldap-app"
            UpgradeCode="915DE42B-DF14-472B-A3FE-8B21E52EFF5E" InstallerVersion="500" Scope="perMachine">
     <SummaryInformation Description="ldap - web app over an LDAP directory" />
-    <MajorUpgrade DowngradeErrorMessage="A newer ldap is already installed." />
+    <!-- Same version too: two builds of one version (a CI build and the
+         release build, say) have different ProductCodes, and without this
+         they install side by side - seen 2026-12-17, two 0.1.1s at once. -->
+    <MajorUpgrade DowngradeErrorMessage="A newer ldap is already installed." AllowSameVersionUpgrades="yes" />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- The folder of an earlier install (the wixl-built MSIs wrote none,
          which is fine: they had no choice but the default). AppSearch runs
          before costing, so this is what the folder page shows. -->
-    <Property Id="INSTALLFOLDER" Secure="yes">
+    <Property Id="PREVIOUSFOLDER" Secure="yes">
       <RegistrySearch Id="PreviousFolder" Root="HKLM" Key="Software\ldap-app\ldap"
                       Name="InstallFolder" Type="raw" Bitness="always64" />
     </Property>
+    <!-- Into a property of its own, then INSTALLFOLDER only if it is not set:
+         searching straight into INSTALLFOLDER overwrote a folder given on the
+         command line (msiexec ... INSTALLFOLDER=D:\x\) whenever an earlier
+         install existed - AppSearch runs after the command line is read. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <SetProperty Id="INSTALLFOLDER" Value="[PREVIOUSFOLDER]" Before="CostInitialize" Sequence="both"
+                 Condition="PREVIOUSFOLDER AND NOT INSTALLFOLDER" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="ldap">
@@ -98,13 +108,181 @@
       <Custom Action="StartAppOpen" After="StartApp" Condition="NOT REMOVE AND UILevel &gt;= 4" />
     </InstallExecuteSequence>
 
-    <Feature Id="Main" Level="1">
+    <!-- ===================================================== components -->
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Directory Id="COMPONENTSFOLDER" Name="components" />
+    </DirectoryRef>
+    <ComponentGroup Id="ComponentsScript" Directory="COMPONENTSFOLDER">
+      <Component>
+        <File Id="f_components_ps1" Source="components\components.ps1" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Id="f_components_json" Source="components\components.json" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+    <!-- What each feature owns: a value naming it, so that it has a
+         component (an empty feature's state is unreliable) and so that the
+         installed choice can be seen in the registry. -->
+    <DirectoryRef Id="COMPONENTSFOLDER">
+      <Component Id="c_feat_opendj">
+        <RegistryValue Root="HKLM" Key="Software\ldap-app\ldap\Components" Name="OpenDJ" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="c_feat_pla">
+        <RegistryValue Root="HKLM" Key="Software\ldap-app\ldap\Components" Name="PhpLdapAdmin" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="c_feat_studio">
+        <RegistryValue Root="HKLM" Key="Software\ldap-app\ldap\Components" Name="Studio" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="c_feat_browsers">
+        <RegistryValue Root="HKLM" Key="Software\ldap-app\ldap\Components" Name="Browsers" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- components.ps1, as SYSTEM, through WixQuietExec (no console window;
+         its output goes to the MSI log, and to
+         C:\ProgramData\ldap\logs\setup.log). One action per step, so each
+         gets its own line on the progress page: WixQuietExec cannot report
+         progress from inside one action.
+
+         When a step runs - "set up X" below, for each of its features X:
+           &X=3                     being installed (new, ticked under
+                                    Change, or by the upgrade's new version)
+           REINSTALL AND !X=3       a repair of an installed X: re-running
+                                    the steps is what repairs it (each keeps
+                                    what is already right)
+         Java serves three features, PHP and WinSW one. -->
+    <SetProperty Id="CompJre" Sequence="execute" Before="CompJre"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install jre" />
+    <SetProperty Id="CompOpenDJ" Sequence="execute" Before="CompOpenDJ"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install opendj" />
+    <SetProperty Id="CompOpenDJSetup" Sequence="execute" Before="CompOpenDJSetup"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install opendj-setup" />
+    <SetProperty Id="CompOpenDJService" Sequence="execute" Before="CompOpenDJService"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install opendj-service" />
+    <SetProperty Id="CompPhp" Sequence="execute" Before="CompPhp"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install php" />
+    <SetProperty Id="CompPla" Sequence="execute" Before="CompPla"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install phpldapadmin" />
+    <SetProperty Id="CompWinsw" Sequence="execute" Before="CompWinsw"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install winsw" />
+    <SetProperty Id="CompPlaSetup" Sequence="execute" Before="CompPlaSetup"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install pla-setup" />
+    <SetProperty Id="CompStudio" Sequence="execute" Before="CompStudio"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install studio" />
+    <SetProperty Id="CompJXplorer" Sequence="execute" Before="CompJXplorer"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install jxplorer" />
+    <SetProperty Id="CompLdapAdmin" Sequence="execute" Before="CompLdapAdmin"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install ldapadmin" />
+    <SetProperty Id="CompConnect" Sequence="execute" Before="CompConnect"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; install connect" />
+    <SetProperty Id="CompRollbackOpenDJ" Sequence="execute" Before="CompRollbackOpenDJ"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; rollback opendj" />
+    <SetProperty Id="CompRollbackPla" Sequence="execute" Before="CompRollbackPla"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; rollback phpldapadmin" />
+    <SetProperty Id="CompRollbackStudio" Sequence="execute" Before="CompRollbackStudio"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; rollback studio" />
+    <SetProperty Id="CompRollbackBrowsers" Sequence="execute" Before="CompRollbackBrowsers"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; rollback jxplorer" />
+    <SetProperty Id="CompRemoveOpenDJ" Sequence="execute" Before="CompRemoveOpenDJ"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; remove opendj" />
+    <SetProperty Id="CompRemovePla" Sequence="execute" Before="CompRemovePla"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; remove phpldapadmin" />
+    <SetProperty Id="CompRemoveStudio" Sequence="execute" Before="CompRemoveStudio"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; remove studio" />
+    <SetProperty Id="CompRemoveBrowsers" Sequence="execute" Before="CompRemoveBrowsers"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; remove jxplorer" />
+    <SetProperty Id="CompCleanup" Sequence="execute" Before="CompCleanup"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#f_components_ps1]&quot; cleanup" />
+
+    <CustomAction Id="CompJre" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompOpenDJ" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompOpenDJSetup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompOpenDJService" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompPhp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompPla" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompWinsw" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompPlaSetup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompStudio" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompJXplorer" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CompLdapAdmin" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <!-- The machine settings file: what is installed now. Never fatal. -->
+    <CustomAction Id="CompConnect" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRollbackOpenDJ" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRollbackPla" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRollbackStudio" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRollbackBrowsers" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRemoveOpenDJ" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRemovePla" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRemoveStudio" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompRemoveBrowsers" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="CompCleanup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <!-- Being removed - unticked under Change, or the whole product
+           uninstalled - but NOT the old version's removal in a major
+           upgrade: the new version keeps the services and their data.
+           Before RemoveFiles, while the script is still there. Cleanup
+           then drops Java / PHP / WinSW if nothing uses them any more. -->
+      <Custom Action="CompRemoveOpenDJ" Before="RemoveFiles" Condition="&amp;OpenDJ=2 AND !OpenDJ=3 AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="CompRemovePla" After="CompRemoveOpenDJ" Condition="&amp;PhpLdapAdmin=2 AND !PhpLdapAdmin=3 AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="CompRemoveStudio" After="CompRemovePla" Condition="&amp;Studio=2 AND !Studio=3 AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="CompRemoveBrowsers" After="CompRemoveStudio" Condition="&amp;Browsers=2 AND !Browsers=3 AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="CompCleanup" After="CompRemoveBrowsers" Condition="REMOVE AND NOT UPGRADINGPRODUCTCODE" />
+
+      <!-- Set up, after the script is copied. A feature's rollback action
+           comes before its first step (Windows Installer runs it only if a
+           later step fails), and only for a feature this run adds: a failed
+           repair or upgrade leaves what was there. -->
+      <Custom Action="CompRollbackOpenDJ" After="InstallFiles" Condition="&amp;OpenDJ=3 AND (!OpenDJ&lt;&gt;3) AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="CompRollbackPla" After="CompRollbackOpenDJ" Condition="&amp;PhpLdapAdmin=3 AND (!PhpLdapAdmin&lt;&gt;3) AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="CompRollbackStudio" After="CompRollbackPla" Condition="&amp;Studio=3 AND (!Studio&lt;&gt;3) AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="CompRollbackBrowsers" After="CompRollbackStudio" Condition="&amp;Browsers=3 AND (!Browsers&lt;&gt;3) AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="CompJre" After="CompRollbackBrowsers"
+              Condition="&amp;OpenDJ=3 OR &amp;Studio=3 OR &amp;Browsers=3 OR (REINSTALL AND (!OpenDJ=3 OR !Studio=3 OR !Browsers=3))" />
+      <Custom Action="CompOpenDJ" After="CompJre" Condition="&amp;OpenDJ=3 OR (REINSTALL AND !OpenDJ=3)" />
+      <Custom Action="CompOpenDJSetup" After="CompOpenDJ" Condition="&amp;OpenDJ=3 OR (REINSTALL AND !OpenDJ=3)" />
+      <Custom Action="CompOpenDJService" After="CompOpenDJSetup" Condition="&amp;OpenDJ=3 OR (REINSTALL AND !OpenDJ=3)" />
+      <Custom Action="CompPhp" After="CompOpenDJService" Condition="&amp;PhpLdapAdmin=3 OR (REINSTALL AND !PhpLdapAdmin=3)" />
+      <Custom Action="CompPla" After="CompPhp" Condition="&amp;PhpLdapAdmin=3 OR (REINSTALL AND !PhpLdapAdmin=3)" />
+      <Custom Action="CompWinsw" After="CompPla" Condition="&amp;PhpLdapAdmin=3 OR (REINSTALL AND !PhpLdapAdmin=3)" />
+      <Custom Action="CompPlaSetup" After="CompWinsw" Condition="&amp;PhpLdapAdmin=3 OR (REINSTALL AND !PhpLdapAdmin=3)" />
+      <Custom Action="CompStudio" After="CompPlaSetup" Condition="&amp;Studio=3 OR (REINSTALL AND !Studio=3)" />
+      <Custom Action="CompJXplorer" After="CompStudio" Condition="&amp;Browsers=3 OR (REINSTALL AND !Browsers=3)" />
+      <Custom Action="CompLdapAdmin" After="CompJXplorer" Condition="&amp;Browsers=3 OR (REINSTALL AND !Browsers=3)" />
+      <!-- Every install, change or repair: the settings say what is there. -->
+      <Custom Action="CompConnect" After="CompLdapAdmin" Condition="NOT (REMOVE ~= &quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+
+    <!-- The servers and tools ldap talks to or starts: one feature per
+         checkbox on the wizard's Components page (ldap-ui.wxs), all ticked
+         by default. The MSI carries only the script and its pins; the
+         script downloads each program from its own project and checks it
+         against the pinned sha256 (components/components.json). The
+         features own no files of their own: their custom actions below do
+         the work, so a silent install's ADDLOCAL / REMOVE choose them too
+         (ADDLOCAL=Main for the app alone). -->
+    <Feature Id="Main" Title="ldap" Level="1" AllowAbsent="no" Display="expand"
+             Description="The ldap app: its page on http://127.0.0.1:3300, started at every logon.">
       <ComponentRef Id="c_folder" />
       <ComponentRef Id="c_exe" />
       <ComponentRef Id="c_run" />
       <ComponentRef Id="c_doc" />
       <ComponentRef Id="c_link" />
       <ComponentGroupRef Id="WebFiles" />
+      <ComponentGroupRef Id="ComponentsScript" />
+      <Feature Id="OpenDJ" Title="OpenDJ directory server" Level="1" AllowAbsent="yes">
+        <ComponentRef Id="c_feat_opendj" />
+      </Feature>
+      <Feature Id="PhpLdapAdmin" Title="phpLDAPadmin" Level="1" AllowAbsent="yes">
+        <ComponentRef Id="c_feat_pla" />
+      </Feature>
+      <Feature Id="Studio" Title="Apache Directory Studio" Level="1" AllowAbsent="yes">
+        <ComponentRef Id="c_feat_studio" />
+      </Feature>
+      <Feature Id="Browsers" Title="JXplorer and LDAP Admin" Level="1" AllowAbsent="yes">
+        <ComponentRef Id="c_feat_browsers" />
+      </Feature>
     </Feature>
 
     <UIRef Id="LdapUI" />

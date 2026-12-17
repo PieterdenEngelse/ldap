@@ -1,0 +1,92 @@
+# phpLDAPadmin, built into a bundle the Windows MSI can install as it is.
+#
+# phpLDAPadmin 2.x ships source only: it needs Composer (its PHP libraries,
+# vendor/) and a Node build (laravel-mix: public/js/app.js, css/app.css)
+# before it runs - its own Docker image does both. Neither belongs on a
+# user's PC during an install, so this does them once, here, and publishes
+# the result as a prerelease of this repository (never "Latest"):
+#
+#   tag pla-<version>  ->  release pla-<version>, asset
+#                          phpldapadmin-<version>-bundle.zip
+#
+# dist/windows/components/components.json pins that asset by sha256 (printed
+# at the end of the run, and in the release's notes). The bundle is
+# upstream's tag as it is, plus vendor/ and the built assets; no .env (the
+# MSI writes one). GPL-2.0, like upstream: the source is its tag.
+#
+# Run it: git tag pla-2.3.13 && git push origin pla-2.3.13
+# (or Actions > phpldapadmin > Run workflow, with the version).
+name: phpldapadmin
+
+on:
+  push:
+    tags: ['pla-*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'phpLDAPadmin version (its git tag, e.g. 2.3.13)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      V: ${{ inputs.version || '' }}
+    steps:
+      - name: Version
+        run: |
+          v="${V:-${GITHUB_REF_NAME#pla-}}"
+          [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "bad version '$v'" >&2; exit 1; }
+          echo "V=$v" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: leenooks/phpLDAPadmin
+          ref: ${{ env.V }}
+          path: pla
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ldap, fileinfo, iconv, openssl, mbstring, intl
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Composer (PHP libraries, no dev ones)
+        working-directory: pla
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+      - name: Node build (public/js, public/css)
+        working-directory: pla
+        run: |
+          npm ci --no-audit --no-fund
+          npm run production
+          test -f public/js/app.js -a -f public/css/app.css
+      - name: Zip
+        run: |
+          cd pla
+          rm -rf node_modules .git .github .gitea docker tests storage/logs/*.log
+          printf 'phpLDAPadmin %s, upstream tag %s (github.com/leenooks/phpLDAPadmin)\nplus vendor/ (composer install --no-dev) and public/js, public/css (npm run production),\nbuilt by github.com/%s, run %s.\n' \
+            "$V" "$V" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > BUNDLE.txt
+          cd ..
+          mv pla "phpldapadmin-$V"
+          zip -qr "phpldapadmin-$V-bundle.zip" "phpldapadmin-$V"
+          sha256sum "phpldapadmin-$V-bundle.zip" | tee bundle.sha256
+          ls -l "phpldapadmin-$V-bundle.zip"
+      - name: Publish as prerelease pla-${{ env.V }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="pla-$V"
+          notes="phpLDAPadmin $V, ready to run (vendor/ and built assets included), for the ldap Windows MSI. sha256: $(cut -d' ' -f1 bundle.sha256)"
+          # Never replaced: MSIs already out pin this file's sha256, and a
+          # rebuild differs (zip timestamps). A new build is a new version.
+          if gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "phpldapadmin-$V-bundle.zip"; then
+            echo "release $tag already has its bundle - kept (MSIs pin its sha256)" >&2; exit 1
+          fi
+          gh release view "$tag" >/dev/null 2>&1 ||
+            gh release create "$tag" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "phpLDAPadmin $V bundle" --notes "$notes"
+          gh release upload "$tag" "phpldapadmin-$V-bundle.zip"

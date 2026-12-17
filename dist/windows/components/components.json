@@ -1,0 +1,85 @@
+{
+  "_comment": [
+    "What the MSI's component checkboxes download (components.ps1). Every file is",
+    "pinned by version AND sha256: a download that does not match is refused, never",
+    "installed. The first url that answers is used.",
+    "Where each sha256 comes from: jre - the Adoptium API; opendj - the GitHub release",
+    "asset digest; php - windows.php.net's sha256sum.txt; studio - Apache's .sha256",
+    "file; phpldapadmin - this repository's pla-<version> prerelease",
+    "(.github/workflows/phpldapadmin.yml); winsw - as in the GLPI MSI; jxplorer and",
+    "ldapadmin publish none: computed from the download on 2026-12-17.",
+    "Bumping one: change version, urls and sha256 together, then rebuild the MSI."
+  ],
+  "components": [
+    {
+      "name": "jre",
+      "title": "Java 21 (Eclipse Temurin JRE)",
+      "version": "21.0.13.1+2",
+      "urls": ["https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip"],
+      "sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1",
+      "license": "GPL-2.0 with Classpath Exception"
+    },
+    {
+      "name": "opendj",
+      "title": "OpenDJ directory server",
+      "version": "5.2.1",
+      "urls": ["https://github.com/OpenIdentityPlatform/OpenDJ/releases/download/5.2.1/opendj-5.2.1.zip"],
+      "sha256": "dd0dec596b2c842661299de196060ec6c601c3ff15d8b49c781b87bf637dbe25",
+      "license": "CDDL-1.0"
+    },
+    {
+      "name": "php",
+      "title": "PHP 8.4",
+      "version": "8.4.28",
+      "urls": [
+        "https://downloads.php.net/~windows/releases/php-8.4.28-nts-Win32-vs17-x64.zip",
+        "https://downloads.php.net/~windows/releases/archives/php-8.4.28-nts-Win32-vs17-x64.zip"
+      ],
+      "sha256": "c1f9280588b7b6ad7b518969022f0b0175f106fab9d0639ad0e4ce7cd47ac1ed",
+      "license": "PHP-3.01"
+    },
+    {
+      "name": "phpldapadmin",
+      "title": "phpLDAPadmin",
+      "version": "2.3.13",
+      "urls": ["https://github.com/PieterdenEngelse/ldap/releases/download/pla-2.3.13/phpldapadmin-2.3.13-bundle.zip"],
+      "sha256": "25927414f80a0057697e9d24656d2657bced820a1dd236d8c97b55e3abb10571",
+      "license": "GPL-2.0"
+    },
+    {
+      "name": "winsw",
+      "title": "WinSW (runs phpLDAPadmin as a service)",
+      "version": "2.14.2",
+      "urls": ["https://github.com/winsw/winsw/releases/download/v2.14.2/WinSW-x64.exe"],
+      "sha256": "77bc980a0ad882ada588d7682ad4281fcdf4a540e6dd599e35d3a28d1f622448",
+      "license": "MIT"
+    },
+    {
+      "name": "studio",
+      "title": "Apache Directory Studio",
+      "version": "2.0.0.v20210717-M17",
+      "urls": [
+        "https://dlcdn.apache.org/directory/studio/2.0.0.v20210717-M17/ApacheDirectoryStudio-2.0.0.v20210717-M17-win32.win32.x86_64.zip",
+        "https://archive.apache.org/dist/directory/studio/2.0.0.v20210717-M17/ApacheDirectoryStudio-2.0.0.v20210717-M17-win32.win32.x86_64.zip"
+      ],
+      "sha256": "214591f5a73ff89e0b29d30f4752a7bd62943e669ce91072848195d37e0909f6",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "jxplorer",
+      "title": "JXplorer",
+      "version": "3.3.1.2",
+      "urls": ["https://github.com/pegacat/jxplorer/releases/download/v3.3.1.2/jxplorer-3.3.1.2-project.zip"],
+      "sha256": "b4d4fd1dbad2e93f981494ef4ce151bb56723fc5acf83a4fb19173d187db6b9b",
+      "license": "CA Open Source Licence"
+    },
+    {
+      "name": "ldapadmin",
+      "title": "LDAP Admin",
+      "version": "1.8.3",
+      "urls": ["https://downloads.sourceforge.net/project/ldapadmin/ldapadmin/1.8.3/LdapAdminExe-w64-1.8.3.zip"],
+      "sha256": "e2e9a3603150d14e2f7ae2cd85878ce187d953ff8fa01fcaa5b73949e573a4de",
+      "license": "GPL-2.0"
+    }
+  ]
+}

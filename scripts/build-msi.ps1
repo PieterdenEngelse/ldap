@@ -42,7 +42,10 @@ if ($have -ne $WixVersion) {
     if ($have) { & dotnet tool update --global wix --version $WixVersion @feed } else { & dotnet tool install --global wix --version $WixVersion @feed }
     if ($LASTEXITCODE -ne 0) { throw 'installing WiX failed' }
 }
-$ext = 'WixToolset.UI.wixext'
+# UI: the wizard's dialogs. Util: WixQuietExec, which runs the components
+# script (dist/windows/components) with no console window.
+$exts = @('WixToolset.UI.wixext', 'WixToolset.Util.wixext')
+foreach ($ext in $exts) {
 if (-not ((& wix extension list --global) -match "^$([regex]::Escape($ext)) $([regex]::Escape($WixVersion))")) {
     # `wix extension add` reads only NuGet config files: give it one naming
     # nuget.org, in a scratch folder, rather than changing the user's.
@@ -55,6 +58,7 @@ if (-not ((& wix extension list --global) -match "^$([regex]::Escape($ext)) $([r
     Push-Location $cfg
     try { & wix extension add --global "$ext/$WixVersion" } finally { Pop-Location; Remove-Item -Recurse -Force $cfg }
     if ($LASTEXITCODE -ne 0) { throw "adding $ext failed" }
+}
 }
 
 # --- the exe and web/ from the zip; install.md and LDAP.url from the repo
@@ -69,8 +73,8 @@ Remove-Item (Join-Path $stage 'install.md'), (Join-Path $stage 'LDAP.url') -Erro
 New-Item -ItemType Directory -Force $Out | Out-Null
 $msi = Join-Path $Out "ldap-$Version-x64.msi"
 # Sources by bind path: the stage (exe), docs (install.md), dist\windows
-# (LDAP.url); `web` names the bundle for <Files Include="!(bindpath.web)**">.
-& wix build -arch x64 -d "Version=$Version" -ext $ext `
+# (LDAP.url, components\*); `web` names the bundle for <Files Include="!(bindpath.web)**">.
+& wix build -arch x64 -d "Version=$Version" -ext $exts[0] -ext $exts[1] `
     -bindpath $stage -bindpath "web=$(Join-Path $stage 'web')" `
     -bindpath (Join-Path $Root 'docs') -bindpath (Join-Path $Root 'dist\windows') `
     -o $msi dist\windows\ldap.wxs dist\windows\ldap-ui.wxs

@@ -14,3 +14,4 @@ pub mod service;
 pub mod settings;
 pub mod status;
 pub mod status_log;
+pub mod system;

@@ -1,10 +1,14 @@
-use crate::app::Route;
+use crate::app::{use_system, Route};
 use crate::components::{StatusLight, ThemeToggle};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 
 #[component]
 pub fn Header() -> Element {
+    // On Windows the server tab is OpenDJ, the server the MSI sets up:
+    // OpenLDAP and 389 DS are Linux servers, and their pages read their
+    // systemd units. Their addresses still work when typed.
+    let windows = use_system().is_some_and(|s| s.windows());
     rsx! {
         // min-h-0 py-1.5: daisyUI's navbar holds 4rem whatever it contains;
         // this sizes the bar to its tallest item, the 2rem theme button.
@@ -20,8 +24,12 @@ pub fn Header() -> Element {
                     Link { class: "link link-hover", to: Route::Config {}, "Config" }
                     Link { class: "link link-hover", to: Route::Monitor {}, "Monitor" }
                     Link { class: "link link-hover", to: Route::Log {}, "Log" }
-                    Link { class: "link link-hover", to: Route::OpenLdap {}, "OpenLDAP" }
-                    Link { class: "link link-hover", to: Route::Ds389 {}, "389 DS" }
+                    if windows {
+                        Link { class: "link link-hover", to: Route::OpenDj {}, "OpenDJ" }
+                    } else {
+                        Link { class: "link link-hover", to: Route::OpenLdap {}, "OpenLDAP" }
+                        Link { class: "link link-hover", to: Route::Ds389 {}, "389 DS" }
+                    }
                     Link { class: "link link-hover", to: Route::Plugins {}, "Plugins" }
                     Link { class: "link link-hover", to: Route::Commands {}, "Commands" }
                     Link { class: "link link-hover", to: Route::Gui {}, "GUI" }

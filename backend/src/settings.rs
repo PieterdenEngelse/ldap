@@ -89,6 +89,11 @@ pub const SETTINGS: &[Setting] = &[
         help: "The repository the Home page's just deploy and just install-service run in.",
     },
     Setting {
+        name: "LDAP_APP_TOOLS_PATH",
+        default: None,
+        help: "More folders where the GUI page looks for desktop programs, before PATH; separated like PATH (; on Windows, : elsewhere). The Windows MSI sets it in the machine-wide settings file for the tools it installed.",
+    },
+    Setting {
         name: "LDAP_APP_PHPLDAPADMIN_URL",
         default: None,
         help: "Where phpLDAPadmin is served, e.g. http://localhost/phpldapadmin. Set: the GUI page links its name there. Unset: no link.",
