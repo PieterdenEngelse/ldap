@@ -24,6 +24,9 @@ pub fn Header() -> Element {
                     Link { class: "link link-hover", to: Route::Config {}, "Config" }
                     Link { class: "link link-hover", to: Route::Monitor {}, "Monitor" }
                     Link { class: "link link-hover", to: Route::Log {}, "Log" }
+                    // The Replication page lives under Concept > Distributed
+                    // directories; this is a shortcut to it.
+                    Link { class: "link link-hover", to: Route::DistributedTopic { topic: "replication".into() }, "Replication" }
                     if windows {
                         Link { class: "link link-hover", to: Route::OpenDj {}, "OpenDJ" }
                     } else {
