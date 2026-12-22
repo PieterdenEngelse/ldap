@@ -2,6 +2,7 @@
 //! stays in its tile's modal on the Security page.
 use super::auth_plugins::AuthPlugins;
 use super::auth_sasl::AuthSasl;
+use super::auth_windows::AuthWindows;
 use super::authentication_diagram::AuthenticationDiagram;
 use super::authorisation::AuthorisationDiagram;
 use crate::app::Route;
@@ -44,7 +45,8 @@ pub fn SecurityTopic(topic: String) -> Element {
         }
         if slug == "authentication" {
             div { class: "flex flex-wrap items-stretch gap-4", AuthSasl {}
-                AuthPlugins {} }
+                AuthPlugins {}
+                AuthWindows {} }
         }
     }
 }

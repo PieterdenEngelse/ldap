@@ -1,6 +1,8 @@
 mod auth_plugins;
 mod auth_sasl;
+mod auth_windows;
 mod authentication_diagram;
+mod authentication_os;
 mod authorisation;
 mod change;
 mod commands;
@@ -23,6 +25,7 @@ mod ds389_tools_diagram;
 mod free_ldap_servers;
 mod gui;
 mod home;
+mod identification;
 mod log;
 mod monitor;
 mod monitor_performance;
@@ -36,6 +39,7 @@ mod openldap_parts;
 mod openldap_topic;
 mod performance;
 mod plugins;
+mod replication;
 mod schema;
 mod security;
 mod security_diagram;
@@ -44,6 +48,7 @@ mod subpage;
 mod text_format;
 mod tile;
 
+pub use authentication_os::{AuthenticationOption, AuthenticationOs};
 pub use commands::{Commands, CommandsSide};
 pub use concept::Concept;
 pub use config::Config;
@@ -53,6 +58,7 @@ pub use distributed::DistributedDirectories;
 pub use ds389::Ds389;
 pub use gui::Gui;
 pub use home::Home;
+pub use identification::{Identification, IdentificationOption};
 pub use log::{AppLog, Log};
 pub use monitor::Monitor;
 pub use monitor_topic::MonitorTopic;
@@ -67,6 +73,6 @@ pub use security::Security;
 pub use security_topic::SecurityTopic;
 pub use subpage::{
     AuthenticationSub, AuthorisationSub, ConceptPerformance, DistributedTopic, Ds389Topic,
-    HomeTopic, PluginsTopic, TextFormatTopic,
+    HomeTopic, PluginsTopic, ReplicationSub, TextFormatTopic,
 };
 pub use text_format::TextFormat;

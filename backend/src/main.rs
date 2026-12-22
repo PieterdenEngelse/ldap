@@ -10,8 +10,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use ldap_backend::{api, config::Config, envfile, settings, status_log};
 
-const USAGE: &str =
-    "usage: ldap-backend [serve [--open]|init-config|print-env-template|--version]";
+const USAGE: &str = "usage: ldap-backend [serve [--open]|init-config|print-env-template|--version]";
 
 fn main() -> Result<()> {
     #[cfg(windows)]
@@ -97,9 +96,7 @@ async fn serve(env_file: Option<std::path::PathBuf>, open_page: bool) -> Result<
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await {
         Ok(l) => l,
         Err(e) => {
-            if open_page
-                && e.kind() == std::io::ErrorKind::AddrInUse
-                && serves_this_app(page).await
+            if open_page && e.kind() == std::io::ErrorKind::AddrInUse && serves_this_app(page).await
             {
                 tracing::info!(listen = %cfg.listen, "already running there: opening its page");
                 open_browser(page);

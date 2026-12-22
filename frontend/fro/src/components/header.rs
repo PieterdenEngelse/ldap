@@ -17,7 +17,7 @@ pub fn Header() -> Element {
             // middle sits at the true centre whatever the flanks hold.
             div { class: "flex flex-1 items-center gap-3",
                 Link { class: "text-lg font-semibold", to: Route::Home {}, "LDAP" }
-                nav { class: "ml-6 flex gap-4",
+                nav { class: "ml-6 flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap",
                     Link { class: "link link-hover", to: Route::Concept {}, "Concept" }
                     Link { class: "link link-hover", to: Route::Schema {}, "Schema" }
                     Link { class: "link link-hover", to: Route::Security {}, "Security" }
@@ -32,6 +32,30 @@ pub fn Header() -> Element {
                     } else {
                         Link { class: "link link-hover", to: Route::OpenLdap {}, "OpenLDAP" }
                         Link { class: "link link-hover", to: Route::Ds389 {}, "389 DS" }
+                    }
+                    // A focus dropdown: opens on click, closes when focus
+                    // leaves it; a chosen entry drops focus so it closes.
+                    div { class: "dropdown",
+                        div { tabindex: "0", role: "button", class: "link link-hover", "Identification" }
+                        ul { tabindex: "0", class: "dropdown-content menu z-20 mt-2 w-40 rounded-box bg-base-100 p-2 shadow",
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::Identification { os: "linux".into() }, "Linux" }
+                            }
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::Identification { os: "windows".into() }, "Windows" }
+                            }
+                        }
+                    }
+                    div { class: "dropdown",
+                        div { tabindex: "0", role: "button", class: "link link-hover", "Authentication" }
+                        ul { tabindex: "0", class: "dropdown-content menu z-20 mt-2 w-40 rounded-box bg-base-100 p-2 shadow",
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::AuthenticationOs { os: "linux".into() }, "Linux" }
+                            }
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::AuthenticationOs { os: "windows".into() }, "Windows" }
+                            }
+                        }
                     }
                     Link { class: "link link-hover", to: Route::Plugins {}, "Plugins" }
                     Link { class: "link link-hover", to: Route::Commands {}, "Commands" }

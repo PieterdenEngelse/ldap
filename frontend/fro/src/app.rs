@@ -4,11 +4,12 @@
 //! index.html, so a client-side route survives a reload or a pasted link.
 use crate::components::Header;
 use crate::pages::{
-    AppLog, AuthenticationSub, AuthorisationSub, Commands, CommandsSide, Concept,
-    ConceptPerformance, Config, ConfigTopic, ConnectingPage, DistributedDirectories,
-    DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic, Log, Monitor, MonitorTopic,
-    ObjectClasses, OpenDj, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, Schema,
-    Security, SecurityTopic, TextFormat, TextFormatTopic,
+    AppLog, AuthenticationOption, AuthenticationOs, AuthenticationSub, AuthorisationSub, Commands,
+    CommandsSide, Concept, ConceptPerformance, Config, ConfigTopic, ConnectingPage,
+    DistributedDirectories, DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic,
+    Identification, IdentificationOption, Log, Monitor, MonitorTopic, ObjectClasses, OpenDj,
+    OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, ReplicationSub, Schema, Security,
+    SecurityTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -35,6 +36,8 @@ pub enum Route {
         DistributedDirectories {},
         #[route("/concept/distributed-directories/:topic")]
         DistributedTopic { topic: String },
+        #[route("/concept/distributed-directories/replication/:sub")]
+        ReplicationSub { sub: String },
         #[route("/concept/performance")]
         ConceptPerformance {},
         #[route("/schema")]
@@ -57,6 +60,14 @@ pub enum Route {
         Ds389 {},
         #[route("/389-ds/:topic")]
         Ds389Topic { topic: String },
+        #[route("/authentication/:os")]
+        AuthenticationOs { os: String },
+        #[route("/authentication/:os/:option")]
+        AuthenticationOption { os: String, option: String },
+        #[route("/identification/:os")]
+        Identification { os: String },
+        #[route("/identification/:os/:option")]
+        IdentificationOption { os: String, option: String },
         #[route("/plugins")]
         Plugins {},
         #[route("/plugins/:topic")]

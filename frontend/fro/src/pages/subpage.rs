@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use dioxus_router::Link;
 
 /// Section, topic: parent label, title, one line on the subject.
-const PAGES: [(&str, &str, &str, &str, &str); 19] = [
+const PAGES: [(&str, &str, &str, &str, &str); 26] = [
     (
         "ds389",
         "directory-studio",
@@ -35,6 +35,13 @@ const PAGES: [(&str, &str, &str, &str, &str); 19] = [
         "Authentication",
         "SASL",
         "Logins by named mechanism: how they work, what this server offers, how to set one up.",
+    ),
+    (
+        "authentication",
+        "windows-logins",
+        "Authentication",
+        "Windows logins",
+        "How the password is checked when Windows logs in with directory accounts.",
     ),
     (
         "authorisation",
@@ -141,6 +148,12 @@ const PAGES: [(&str, &str, &str, &str, &str); 19] = [
         "Relative distinguished name (RDN)",
         "An entry's own name within its parent, and how names are written and compared.",
     ),
+    ("replication", "what-it-is", "Replication", "What replication is", "Why a tree is kept on several servers, and what replication does not do."),
+    ("replication", "syncrepl", "Replication", "How syncrepl works", "The consumer, the provider, the cookie, and the two stamps that say what changed."),
+    ("replication", "topologies", "Replication", "Topologies", "One provider and consumers, delta-syncrepl, multi-provider: when to use which."),
+    ("replication", "setup", "Replication", "Setting it up", "The cn=config changes on the provider and the consumer."),
+    ("replication", "checking", "Replication", "Checking it works", "How to see that servers are in step, and the usual faults."),
+    ("replication", "other-servers", "Replication", "Other servers", "Replication in 389 DS and Active Directory, next to OpenLDAP."),
 ];
 
 /// The parent page for a section.
@@ -153,6 +166,9 @@ fn parent(section: &str) -> Route {
             topic: "authorisation".into(),
         },
         "distributed" => Route::DistributedDirectories {},
+        "replication" => Route::DistributedTopic {
+            topic: "replication".into(),
+        },
         "plugins" => Route::Plugins {},
         "home" => Route::Home {},
         "text-format" => Route::TextFormat {},
@@ -191,6 +207,9 @@ fn SubPage(section: &'static str, topic: String) -> Element {
         } else {
             p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
         }
+        if section == "distributed" && topic == "replication" {
+            super::replication::ReplicationTiles {}
+        }
     }
 }
 
@@ -210,6 +229,12 @@ pub fn AuthorisationSub(sub: String) -> Element {
 #[component]
 pub fn DistributedTopic(topic: String) -> Element {
     rsx! { SubPage { section: "distributed", topic } }
+}
+
+/// /concept/distributed-directories/replication/:sub
+#[component]
+pub fn ReplicationSub(sub: String) -> Element {
+    rsx! { SubPage { section: "replication", topic: sub } }
 }
 
 /// /concept/text-format/:topic
