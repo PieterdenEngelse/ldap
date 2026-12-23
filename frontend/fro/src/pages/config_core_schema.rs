@@ -94,7 +94,7 @@ pub(super) fn CoreSchemaTile() -> Element {
                 }
                 p { class: INFO_PARA_CLASS,
                     "Its 27 classes, loaded, are boxes in the graph on the Schema page, among cosine's, inetorgperson's and slapd's own: clicking one shows which file it comes from. "
-                    Link { class: "link link-primary", to: Route::Schema {}, "The Schema page: every loaded class and what it builds on" }
+                    Link { class: "link link-primary", to: Route::SchemaDiagram {}, "The schema diagram: every loaded class and what it builds on" }
                 }
                 p { class: INFO_PARA_CLASS,
                     a { class: "link link-primary", href: "https://www.rfc-editor.org/rfc/rfc4519", target: "_blank", rel: "noopener noreferrer",

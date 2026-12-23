@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use dioxus_router::Link;
 
 /// Section, topic: parent label, title, one line on the subject.
-const PAGES: [(&str, &str, &str, &str, &str); 26] = [
+const PAGES: [(&str, &str, &str, &str, &str); 31] = [
     (
         "ds389",
         "directory-studio",
@@ -99,6 +99,11 @@ const PAGES: [(&str, &str, &str, &str, &str); 26] = [
         "All plugins",
         "Every module, overlay and backend OpenLDAP offers, and which this server has.",
     ),
+    ("plugins", "backends", "Plugins", "Backends", "Where a database's entries come from: storage, proxies, and entries made from other sources."),
+    ("plugins", "overlays", "Plugins", "Overlays", "Pieces in front of a database that change what its operations do."),
+    ("plugins", "password-modules", "Plugins", "Password modules", "Extra password hash schemes for userPassword."),
+    ("plugins", "contrib", "Plugins", "Contrib modules", "The modules in OpenLDAP's contrib tree, built only by some distributions."),
+    ("plugins", "sasl", "Plugins", "SASL mechanisms", "The login mechanisms the Cyrus SASL library on the server offers."),
     (
         "home",
         "healthcheck",

@@ -528,6 +528,91 @@ fn GroupLinks(slug: &'static str, total: usize, shown: Signal<Option<usize>>) ->
     }
 }
 
+/// The olc link's modal on the cn=config page: what the prefix is, how
+/// slapd.conf's directives became olc attributes, and the entries they sit
+/// on.
+const OLC_1: &str = "olc stands for OpenLDAP configuration. Every attribute and object class of slapd's configuration schema starts with it - olcLogLevel, olcSuffix, olcDatabaseConfig - so the configuration can live in a directory tree, cn=config, without its names clashing with any schema the data uses. They are built into slapd; no schema file defines them.";
+const OLC_MAP: [(&str, &str); 10] = [
+    ("loglevel stats", "olcLogLevel: stats, on cn=config"),
+    ("threads 16", "olcThreads: 16, on cn=config"),
+    (
+        "TLSCertificateFile /path",
+        "olcTLSCertificateFile: /path, on cn=config",
+    ),
+    (
+        "moduleload memberof",
+        "olcModuleLoad: memberof, on cn=module{0},cn=config",
+    ),
+    (
+        "include core.schema",
+        "an entry cn={0}core,cn=schema,cn=config with olcAttributeTypes and olcObjectClasses",
+    ),
+    ("database mdb", "an entry olcDatabase={1}mdb,cn=config"),
+    (
+        "suffix dc=example,dc=org",
+        "olcSuffix, on the database entry",
+    ),
+    ("rootdn cn=admin,...", "olcRootDN, on the database entry"),
+    (
+        "access to ... by ...",
+        "olcAccess: {0}to ... by ..., on the database entry",
+    ),
+    (
+        "overlay memberof",
+        "an entry olcOverlay={0}memberof under the database",
+    ),
+];
+const OLC_ENTRIES: &str = "cn=config                          olcGlobal: the server as a whole
+cn=module{0},cn=config             olcModuleList: modules to load
+cn=schema,cn=config                olcSchemaConfig: the schema, one child per file
+olcDatabase={-1}frontend,cn=config olcDatabaseConfig: defaults for every database
+olcDatabase={0}config,cn=config    olcDatabaseConfig: cn=config itself
+olcDatabase={1}mdb,cn=config       olcDatabaseConfig + olcMdbConfig: your data
+olcOverlay={0}memberof,olcDatabase={1}mdb,cn=config
+                                   olcOverlayConfig + olcMemberOf";
+const OLC_2: &str = "The {N} in a name or value is its place in an ordered list - databases, schema files, olcAccess rules - because LDAP itself keeps no order. A change made with ldapmodify takes effect at once, with no restart, and slapd writes it to the files in slapd.d; never edit those files by hand, as each carries a checksum.";
+const OLC_EXAMPLE: &str =
+    "ldapsearch -Y EXTERNAL -H ldapi:/// -LLL -b cn=config -s base olcLogLevel
+
+ldapmodify -Y EXTERNAL -H ldapi:/// <<EOF
+dn: cn=config
+changetype: modify
+replace: olcLogLevel
+olcLogLevel: stats
+EOF";
+
+#[component]
+fn OlcModal() -> Element {
+    rsx! {
+        div { class: "grid gap-x-8 lg:grid-cols-2",
+            div {
+                p { class: "text-sm leading-relaxed text-base-content/80", "{OLC_1}" }
+                h4 { class: "{H4} mt-4", "From slapd.conf to olc" }
+                table { class: "table table-xs mt-1 text-xs",
+                    thead { tr { th { "slapd.conf" } th { "cn=config" } } }
+                    tbody {
+                        for (old , new) in OLC_MAP {
+                            tr { key: "{old}",
+                                td { class: "align-top font-mono", "{old}" }
+                                td { class: "align-top font-mono", "{new}" }
+                            }
+                        }
+                    }
+                }
+                p { class: INFO_PARA_CLASS, "slaptest -f slapd.conf -F slapd.d converts a whole file." }
+            }
+            div {
+                h4 { class: H4, "The entries and their object classes" }
+                pre { class: PRE, "{OLC_ENTRIES}" }
+                p { class: INFO_PARA_CLASS, "{OLC_2}" }
+                h4 { class: "{H4} mt-4", "Read and change one" }
+                pre { class: PRE, "{OLC_EXAMPLE}" }
+            }
+        }
+        WhereToFind { topic: "olc" }
+    }
+}
+
 #[component]
 pub fn ConfigTopic(topic: String) -> Element {
     let tree = use_resource(api::admin_config);
@@ -561,6 +646,13 @@ pub fn ConfigTopic(topic: String) -> Element {
             h1 { class: "text-2xl font-semibold", "{title}" }
         }
         p { class: "mb-4 text-sm text-base-content/80", "{intro}" }
+        if slug == "cn-config" {
+            p { class: "-mt-2 mb-4 text-sm text-base-content/80",
+                "Every setting's name here starts with "
+                InfoButton { title: "olc: OpenLDAP configuration", label: "olc", wide: true, OlcModal {} }
+                "."
+            }
+        }
         AdminState { admin: t.admin.clone(), what: "cn=config" }
         GroupLinks { slug, total: SETTINGS.iter().filter(|d| d.topic == slug).count(), shown }
         div { class: "flex flex-wrap items-start gap-4",
@@ -608,7 +700,15 @@ pub(super) fn AdminState(admin: AdminInfo, what: &'static str) -> Element {
         return rsx! {
             div { class: "mb-4 flex items-center gap-2",
                 p { class: NOTE_CLASS,
-                    "Current values read from {what} as {identity}, over {url}."
+                    "Current values read from {what} as {identity}, over "
+                    if url.starts_with("ldapi:") {
+                        InfoButton { title: "ldapi:/// - what the three slashes mean", label: url.clone(), wide: true,
+                            LdapiModal {}
+                        }
+                    } else {
+                        "{url}"
+                    }
+                    "."
                 }
                 InfoButton { title: "The app's admin connection", wide: true,
                     AdminConnection { identity, url, what }
@@ -636,6 +736,30 @@ pub(super) fn AdminState(admin: AdminInfo, what: &'static str) -> Element {
             div { class: "font-medium text-warning", "{head}" }
             div { class: "mt-1 text-base-content/80", "{body}" }
         }
+    }
+}
+
+/// The ldapi:/// link's modal: an LDAP URL taken apart, slash by slash.
+const LDAPI_1: &str = "An LDAP URL has the form scheme://host/DN?attributes?scope?filter. ldapi:/// is that form with the host and the DN left empty, which is why the slashes pile up.";
+const LDAPI_PARTS: &str = "ldapi:///
+|    |||'-- 3rd slash: ends the host part, which is empty; the DN would follow, also empty
+|    ||'--- 2nd slash \\  together //: a host part follows - none here,
+|    |'---- 1st slash /  so the default socket
+|    '----- the colon: ends the scheme
+'---------- the scheme: LDAP over a Unix socket, not the network";
+const LDAPI_2: &str = "For ldapi the host part is not a host name but the socket's path, with each / written %2F so it does not end the host part: ldapi://%2Frun%2Fopenldap%2Fldapi is the same socket spelled out. Left empty, it means the socket path built into OpenLDAP on this system (see the table below), which is why ldapi:/// is what everyone writes.";
+const LDAPI_3: &str = "The same rule makes ldap:/// on a server mean every address on port 389, and on a client localhost. ldap://127.0.0.1/ has a host and an empty DN; ldap://ldap.example.org/dc=example,dc=org?uid?sub?(uid=jdoe) uses every part. Over the socket there is no TLS and no password to send: with -Y EXTERNAL the kernel tells slapd which Unix user connected.";
+
+#[component]
+fn LdapiModal() -> Element {
+    rsx! {
+        div { class: "max-w-3xl",
+            p { class: "text-sm leading-relaxed text-base-content/80", "{LDAPI_1}" }
+            pre { class: PRE, "{LDAPI_PARTS}" }
+            p { class: INFO_PARA_CLASS, "{LDAPI_2}" }
+            p { class: INFO_PARA_CLASS, "{LDAPI_3}" }
+        }
+        WhereToFind { topic: "socket" }
     }
 }
 

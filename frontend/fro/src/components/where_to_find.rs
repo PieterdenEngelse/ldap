@@ -768,6 +768,155 @@ pub fn places(key: &str) -> &'static [Place] {
             ];
             &P
         }
+        "pam-modules" => {
+            const P: [Place; 3] = [
+                p(
+                    "The module files",
+                    "the pam package's lib/security in /nix/store; /etc/pam.d names each module by its full store path",
+                    "/usr/lib/x86_64-linux-gnu/security",
+                    "/usr/lib64/security",
+                    "no PAM modules: LSA loads authentication packages (msv1_0.dll for local accounts, kerberos.dll for the domain) from C:\\Windows\\System32",
+                ),
+                p(
+                    "The stacks that list them",
+                    "security.pam.services.<name> in configuration.nix, written to /etc/pam.d",
+                    "/etc/pam.d/common-auth, common-account, common-password, common-session",
+                    "/etc/pam.d/system-auth and password-auth",
+                    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa, value Authentication Packages",
+                ),
+                p(
+                    "What a module does",
+                    "man pam_unix, man pam_sss; man pam.d for the line format",
+                    "the same",
+                    "the same",
+                    "",
+                ),
+            ];
+            &P
+        }
+        "shadow" => {
+            const P: [Place; 3] = [
+                p(
+                    "The file",
+                    "/etc/shadow; with users.mutableUsers = false it is written from users.users.<name>.hashedPassword at every switch",
+                    "/etc/shadow, owner root, group shadow, mode 640",
+                    "/etc/shadow, owner root, mode 000",
+                    "the SAM database, C:\\Windows\\System32\\config\\SAM, for local accounts; ntds.dit on a domain controller",
+                ),
+                p(
+                    "Read an account's line",
+                    "sudo getent shadow <user>; sudo chage -l <user> for the dates",
+                    "the same",
+                    "the same",
+                    "net user <user>",
+                ),
+                p(
+                    "Change it",
+                    "passwd <user>, or hashedPassword (mkpasswd) in configuration.nix",
+                    "passwd, chage, usermod -L to lock",
+                    "passwd, chage, usermod -L to lock",
+                    "net user <user> *, or lusrmgr.msc",
+                ),
+            ];
+            &P
+        }
+        "keycloak" => {
+            const P: [Place; 4] = [
+                p(
+                    "Install it",
+                    "services.keycloak in configuration.nix",
+                    "no Debian package: the zip from keycloak.org, or the container quay.io/keycloak/keycloak",
+                    "the Red Hat build of Keycloak (RHEL subscription), the keycloak.org zip, or the container",
+                    "the keycloak.org zip, with a Java 21 runtime; bin\\kc.bat start",
+                ),
+                p(
+                    "Its configuration",
+                    "services.keycloak.settings; the database in services.keycloak.database",
+                    "conf/keycloak.conf in its directory, or KC_* environment variables for the container",
+                    "conf/keycloak.conf in its directory, or KC_* environment variables",
+                    "conf\\keycloak.conf in its directory",
+                ),
+                p(
+                    "Its LDAP connection",
+                    "Admin console > realm > User federation > Add LDAP providers",
+                    "the same",
+                    "the same",
+                    "the same, with vendor Active Directory: sAMAccountName and objectGUID",
+                ),
+                p(
+                    "Its log",
+                    "journalctl -u keycloak",
+                    "the console of kc.sh, or docker logs keycloak",
+                    "journalctl -u keycloak for the Red Hat build, or podman logs keycloak",
+                    "the console of kc.bat, or the service wrapper's log",
+                ),
+            ];
+            &P
+        }
+        "sso-server" => {
+            const P: [Place; 3] = [
+                p(
+                    "The choices",
+                    "services.keycloak, services.authelia.instances.<name>, services.dex",
+                    "Keycloak, Authentik and Authelia as containers; the lemonldap-ng package",
+                    "the Red Hat build of Keycloak; Keycloak, Authentik, Authelia as containers; LemonLDAP::NG RPMs",
+                    "AD FS: Install-WindowsFeature ADFS-Federation; or Keycloak on Java",
+                ),
+                p(
+                    "Where it is told about LDAP",
+                    "Keycloak: User federation; Authelia: authentication_backend.ldap; Dex: a connector of type ldap",
+                    "the same",
+                    "the same",
+                    "AD FS reads Active Directory only, with no LDAP settings; Keycloak as on Linux",
+                ),
+                p(
+                    "Check it answers",
+                    "curl -s https://<host>/.well-known/openid-configuration (Keycloak: /realms/<realm>/.well-known/...)",
+                    "the same",
+                    "the same",
+                    "Invoke-RestMethod https://<host>/adfs/.well-known/openid-configuration",
+                ),
+            ];
+            &P
+        }
+        "middleman" => {
+            const P: [Place; 2] = [
+                p(
+                    "Linux logins",
+                    "services.sssd.config, written to /etc/sssd/sssd.conf",
+                    "/etc/sssd/sssd.conf, or /etc/nslcd.conf",
+                    "/etc/sssd/sssd.conf",
+                    "the domain controller: nltest /dsgetdc:<domain>",
+                ),
+                p(
+                    "Who connects",
+                    "journalctl -u openldap: each BIND dn=... line is one middleman",
+                    "journalctl -u slapd",
+                    "journalctl -u dirsrv@<instance>, or slapd for OpenLDAP",
+                    "Event Viewer > Directory Service: event 2889 names clients that bind in plain text",
+                ),
+            ];
+            &P
+        }
+        "nslcd" => {
+            const P: [Place; 2] = [
+                p(
+                    "Configuration",
+                    "users.ldap.enable and users.ldap.daemon.enable, written to /etc/nslcd.conf",
+                    "/etc/nslcd.conf (package nslcd)",
+                    "/etc/nslcd.conf (package nss-pam-ldapd)",
+                    "no counterpart: Windows asks a domain controller",
+                ),
+                p(
+                    "Service",
+                    "systemctl status nslcd",
+                    "systemctl status nslcd",
+                    "systemctl status nslcd",
+                    "no counterpart",
+                ),
+            ];
+            &P
+        }
         "nss" => {
             const P: [Place; 2] = [
                 p(
@@ -783,6 +932,25 @@ pub fn places(key: &str) -> &'static [Place] {
                     "the same",
                     "the same",
                     "whoami /all, for the user logged in",
+                ),
+            ];
+            &P
+        }
+        "primary-group" => {
+            const P: [Place; 2] = [
+                p(
+                    "See it",
+                    "id -gn <user>; getent passwd <user>, the fourth field",
+                    "the same",
+                    "the same",
+                    "Get-ADUser <user> -Properties PrimaryGroup",
+                ),
+                p(
+                    "Stored in",
+                    "users.users.<name>.group for a local account; gidNumber in the directory",
+                    "/etc/passwd for a local account; gidNumber in the directory",
+                    "/etc/passwd for a local account; gidNumber in the directory",
+                    "primaryGroupID on the user object: Domain Users (513) unless changed",
                 ),
             ];
             &P
@@ -945,6 +1113,32 @@ pub fn places(key: &str) -> &'static [Place] {
                     "/usr/lib/x86_64-linux-gnu/sasl2 (packages libsasl2-modules*)",
                     "/usr/lib64/sasl2 (packages cyrus-sasl-*)",
                     "built in: GSSAPI, GSS-SPNEGO, EXTERNAL, DIGEST-MD5",
+                ),
+            ];
+            &P
+        }
+        "olc" => {
+            const P: [Place; 3] = [
+                p(
+                    "The olc entries on disk",
+                    "/etc/openldap/slapd.d: cn=config.ldif and the cn=config folder, written from services.openldap.settings",
+                    "/etc/ldap/slapd.d/cn=config.ldif and cn=config/",
+                    "/etc/openldap/slapd.d/cn=config.ldif and cn=config/",
+                    "no olc: AD keeps its settings in CN=Configuration,DC=... and in the registry (NTDS\\Parameters)",
+                ),
+                p(
+                    "Every olc attribute explained",
+                    "man slapd-config; man slapd-mdb and man slapo-<overlay> for their own",
+                    "the same",
+                    "the same",
+                    "-",
+                ),
+                p(
+                    "Set one",
+                    "services.openldap.settings.attrs.olcLogLevel and the like, then nixos-rebuild switch",
+                    "ldapmodify -Y EXTERNAL -H ldapi:/// as root",
+                    "ldapmodify -Y EXTERNAL -H ldapi:/// as root",
+                    "ntdsutil, or the registry under HKLM\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters",
                 ),
             ];
             &P

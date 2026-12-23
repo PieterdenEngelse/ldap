@@ -7,9 +7,9 @@ use crate::pages::{
     AppLog, AuthenticationOption, AuthenticationOs, AuthenticationSub, AuthorisationSub, Commands,
     CommandsSide, Concept, ConceptPerformance, Config, ConfigTopic, ConnectingPage,
     DistributedDirectories, DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic,
-    Identification, IdentificationOption, Log, Monitor, MonitorTopic, ObjectClasses, OpenDj,
-    OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, ReplicationSub, Schema, Security,
-    SecurityTopic, TextFormat, TextFormatTopic,
+    Identification, IdentificationOption, IdpCheck, Log, Monitor, MonitorTopic, ObjectClasses,
+    OpenDj, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, ReplicationSub, Schema,
+    SchemaDiagram, Security, SecurityTopic, Sso, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -42,6 +42,8 @@ pub enum Route {
         ConceptPerformance {},
         #[route("/schema")]
         Schema {},
+        #[route("/schema/diagram")]
+        SchemaDiagram {},
         #[route("/security")]
         Security {},
         #[route("/security/:topic")]
@@ -68,6 +70,10 @@ pub enum Route {
         Identification { os: String },
         #[route("/identification/:os/:option")]
         IdentificationOption { os: String, option: String },
+        #[route("/identification/:os/identity-provider/check")]
+        IdpCheck { os: String },
+        #[route("/sso/:os")]
+        Sso { os: String },
         #[route("/plugins")]
         Plugins {},
         #[route("/plugins/:topic")]

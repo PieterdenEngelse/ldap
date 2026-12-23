@@ -150,16 +150,21 @@ pub fn InfoModal(
                         "Close"
                     }
                 }
-                for (i , para) in body
-                    .split("\n\n")
-                    .map(str::trim)
-                    .filter(|p| !p.is_empty())
-                    .enumerate()
-                {
-                    p {
-                        key: "{i}",
-                        class: if i == 0 { "text-sm leading-relaxed text-base-content/80" } else { INFO_PARA_CLASS },
-                        "{para}"
+                // A wide modal is the whole window, there for a table or
+                // columns among the children; its body text keeps a readable
+                // line length, as every wide caller's own prose does.
+                div { class: if wide { "max-w-3xl" } else { "" },
+                    for (i , para) in body
+                        .split("\n\n")
+                        .map(str::trim)
+                        .filter(|p| !p.is_empty())
+                        .enumerate()
+                    {
+                        p {
+                            key: "{i}",
+                            class: if i == 0 { "text-sm leading-relaxed text-base-content/80" } else { INFO_PARA_CLASS },
+                            "{para}"
+                        }
                     }
                 }
                 {children}

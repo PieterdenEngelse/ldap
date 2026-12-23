@@ -17,7 +17,7 @@ struct Opt {
     sections: &'static [(&'static str, &'static str)],
 }
 
-const LINUX: [Opt; 4] = [
+const LINUX: [Opt; 5] = [
     Opt {
         slug: "sssd",
         title: "SSSD",
@@ -60,9 +60,20 @@ const LINUX: [Opt; 4] = [
             ("Talks to", "Active Directory, FreeIPA."),
         ],
     },
+    Opt {
+        slug: "oidc",
+        title: "OIDC",
+        summary: "The login is checked by an OpenID Connect provider such as Entra ID, Google or Keycloak, with its own MFA, instead of a directory.",
+        sections: &[
+            ("How it works", "PAM hands the login to a daemon that asks the provider. Most use the device authorization grant: the login prompt shows a URL and a code or QR code, the user signs in on a phone or browser at the provider, with its MFA, and the daemon receives the token. Ubuntu's authd (pam_authd) does this, as does SSSD 2.11's idp provider (auth_provider = idp); Himmelblau signs in to Entra ID with the password and MFA directly, or a Hello PIN."),
+            ("Talks to", "Entra ID and Google (authd), Entra ID and Keycloak (SSSD), Entra ID (Himmelblau)."),
+            ("What it gives", "Desktop and console logins; SSH too, through keyboard-interactive. After the first online login authd asks for a local password, used offline and for later logins."),
+            ("Configuration", "authd: a broker per provider under /etc/authd/brokers.d/. SSSD: sssd.conf, id_provider = idp. Himmelblau: /etc/himmelblau/himmelblau.conf."),
+        ],
+    },
 ];
 
-const WINDOWS: [Opt; 4] = [
+const WINDOWS: [Opt; 5] = [
     Opt {
         slug: "active-directory",
         title: "Active Directory",
@@ -97,6 +108,15 @@ const WINDOWS: [Opt; 4] = [
         sections: &[
             ("How it works", "ksetup points Windows at an MIT Kerberos realm, whose principals can live in OpenLDAP."),
             ("Trade-off", "Each domain account is mapped by hand; rarely worth it."),
+        ],
+    },
+    Opt {
+        slug: "oidc",
+        title: "OIDC",
+        summary: "On an Entra-joined machine the password, Windows Hello or a security key is checked by Microsoft Entra ID over OAuth 2.0 and OpenID Connect.",
+        sections: &[
+            ("How it works", "Windows sends the login to Entra ID, which checks it and returns a Primary Refresh Token: the machine's proof of the sign-in, which also signs the user in to Microsoft 365 and other Entra apps without asking again. With Web sign-in (Windows 11) the login screen shows the provider's own page, so a federated provider's login and MFA appear there. Offline, Windows uses the cached login."),
+            ("Trade-off", "Only Entra ID: Keycloak, Okta or Google check Windows logins only when federated behind Entra ID. Needs an Entra ID tenant; no OpenLDAP."),
         ],
     },
 ];
@@ -135,6 +155,9 @@ pub fn AuthenticationOs(os: String) -> Element {
     };
     rsx! {
         {heading(title, None)}
+        div { class: "mb-3 text-sm",
+            super::os_diagrams::OsDiagram { kind: "authentication", os: os.clone() }
+        }
         p { class: "mb-4 max-w-4xl text-sm text-base-content/80", "{intro}" }
         div { class: "flex flex-wrap items-stretch gap-4",
             for o in opts.iter() {

@@ -12,12 +12,15 @@ pub fn Header() -> Element {
     rsx! {
         // min-h-0 py-1.5: daisyUI's navbar holds 4rem whatever it contains;
         // this sizes the bar to its tallest item, the 2rem theme button.
-        header { class: "navbar sticky top-0 z-10 min-h-0 border-b border-base-300 bg-base-100 px-4 py-1.5",
+        header { class: "navbar sticky top-0 z-10 min-h-0 gap-6 border-b border-base-300 bg-base-100 px-4 py-1.5",
             // Three columns: both flanks flex-1, so the status light in the
-            // middle sits at the true centre whatever the flanks hold.
+            // middle sits at the true centre while the links fit in the left
+            // half. The links never wrap, so the left flank's minimum width
+            // is all of them: when they need more than half, it grows and the
+            // status light and its button move right.
             div { class: "flex flex-1 items-center gap-3",
                 Link { class: "text-lg font-semibold", to: Route::Home {}, "LDAP" }
-                nav { class: "ml-6 flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap",
+                nav { class: "ml-6 flex gap-4 whitespace-nowrap",
                     Link { class: "link link-hover", to: Route::Concept {}, "Concept" }
                     Link { class: "link link-hover", to: Route::Schema {}, "Schema" }
                     Link { class: "link link-hover", to: Route::Security {}, "Security" }
@@ -54,6 +57,17 @@ pub fn Header() -> Element {
                             }
                             li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
                                 Link { to: Route::AuthenticationOs { os: "windows".into() }, "Windows" }
+                            }
+                        }
+                    }
+                    div { class: "dropdown",
+                        div { tabindex: "0", role: "button", class: "link link-hover", "SSO" }
+                        ul { tabindex: "0", class: "dropdown-content menu z-20 mt-2 w-40 rounded-box bg-base-100 p-2 shadow",
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::Sso { os: "linux".into() }, "Linux" }
+                            }
+                            li { onclick: move |_| { document::eval("document.activeElement?.blur()"); },
+                                Link { to: Route::Sso { os: "windows".into() }, "Windows" }
                             }
                         }
                     }

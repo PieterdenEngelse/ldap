@@ -402,6 +402,10 @@ static BRIDGE: Term = Term {
     title: "cockpit-bridge",
     body: "The process that does the work, running as the logged-in user: it reads files, starts commands and talks to systemd and D-Bus for the pages. With administrative access a second bridge runs as root.",
 };
+static DBUS: Term = Term {
+    title: "D-Bus: the system's message bus",
+    body: "How programs on one machine call each other's services: a service registers a name on the system bus, such as org.freedesktop.systemd1, and others send it method calls; a policy says who may call what. systemd is driven over it - starting, stopping and reading the state of units - and so are logind, hostnamed, timedated and NetworkManager. The bridge uses it for Cockpit's system pages, such as Services, where dirsrv@NAME shows as a unit. busctl list shows the names on the bus. Windows has no D-Bus: services there are reached through the Service Control Manager and WMI.",
+};
 static SUDO: Term = Term {
     title: "Administrative access",
     body: "Cockpit's switch for root: it starts a root bridge through sudo, with your password. The account must be allowed sudo - on Fedora, a member of wheel. The 389 DS plugin marks every command as needing it, so without it the plugin shows no instances.",
@@ -492,8 +496,8 @@ static CONSOLE: Drawing = Drawing {
             term: Some(&BRIDGE),
             lines: &[
                 Line("runs what the pages ask for: files,", None),
-                Line("commands, systemd, D-Bus", None),
-                Line("", None),
+                Line("commands, systemd and", None),
+                Line("D-Bus: the system's message bus", Some(&DBUS)),
                 Line("administrative access: a second bridge,", Some(&SUDO)),
                 Line("as root, through sudo", Some(&SUDO)),
             ],

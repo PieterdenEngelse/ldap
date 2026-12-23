@@ -24,7 +24,7 @@ fn split_link<'a>(
         .find_map(|p| line.split_once(p).map(|(a, b)| (a, *p, b)))
 }
 
-/// A box with an orange heading and plain lines under it. Phrases in
+/// A box with an orange heading (blue when it is a link) and plain lines under it. Phrases in
 /// `linked` are drawn as links (a Hotspot over them opens the modal);
 /// `title_link` does the same for the heading.
 #[component]
@@ -44,7 +44,9 @@ pub(super) fn Node(
             class: "fill-base-100 stroke-base-content/30",
             stroke_width: "1",
         }
-        text { x: "{x + 10.0}", y: "{y + 22.0}", font_size: "13", font_weight: "600", class: "text-red-orange", fill: "currentColor",
+        // A linked heading is blue, as every link is; a plain one orange.
+        text { x: "{x + 10.0}", y: "{y + 22.0}", font_size: "13", font_weight: "600",
+            class: if title_link { "text-primary" } else { "text-red-orange" }, fill: "currentColor",
             text_decoration: if title_link { "underline" } else { "none" },
             "{title}"
         }

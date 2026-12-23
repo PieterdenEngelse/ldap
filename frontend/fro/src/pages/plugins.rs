@@ -5,10 +5,10 @@
 //! from cn=Databases,cn=Monitor, loaded modules from cn=config, SASL
 //! mechanisms from the status check. The lists come from the 2.6 manual
 //! pages and source tree; change them with a new OpenLDAP release.
-use super::tile::{Tile, H4};
+use super::tile::{Tile, H4, PRE};
 use crate::api::{self, AdminTree};
 use crate::app::Route;
-use crate::components::{WhereToFind, INFO_PARA_CLASS};
+use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS};
 use dioxus::prelude::*;
 use std::collections::HashSet;
 
@@ -296,6 +296,125 @@ fn Mark(text: &'static str, level: u8) -> Element {
     rsx! { span { class: "{class}", "{text}" } }
 }
 
+/// One plugin's modal, from a kind tile: what it does, its state on this
+/// server, and how a plugin of that kind is put to use.
+#[component]
+fn PluginInfo(
+    kind: &'static str,
+    name: &'static str,
+    what: String,
+    mark: &'static str,
+    level: u8,
+) -> Element {
+    let (how, example) = match kind {
+        "backends" => (
+            format!("A backend is used by configuring a database with it: an olcDatabase entry under cn=config with the backend's own object class and its olcSuffix. man slapd-{name} lists its settings. Check what this slapd has built in with slapd -VVV."),
+            format!("ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config \\\n  '(olcDatabase=*{name})' olcDatabase olcSuffix"),
+        ),
+        "overlays" => (
+            format!("An overlay is added to one database as a child entry, olcOverlay={name}, with its own object class; man slapo-{name} lists its settings. If it is a module rather than built in, load it first with olcModuleLoad in cn=module{{0}},cn=config."),
+            format!("ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config \\\n  '(olcOverlay=*{name})' olcOverlay"),
+        ),
+        "password-modules" => (
+            format!("Loaded as a module with olcModuleLoad: {name}; its hash schemes can then be used in userPassword, and chosen for new passwords with olcPasswordHash on the frontend database, olcDatabase={{-1}}frontend."),
+            "ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config \\\n  '(olcModuleLoad=*)' olcModuleLoad".to_string(),
+        ),
+        "contrib" => (
+            format!("Loaded as a module with olcModuleLoad: {name}, when the distribution built it - look for {name}.so in the module directory. Its README in the source tree's contrib/slapd-modules/{name} says how to configure it."),
+            "ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config \\\n  '(olcModuleLoad=*)' olcModuleLoad".to_string(),
+        ),
+        _ => (
+            format!("A mechanism of the Cyrus SASL library on the server; slapd offers what the library's plugins provide. A client picks it with -Y {name}. The server lists what it offers in its root DSE."),
+            format!("ldapsearch -x -H ldap://localhost -b '' -s base supportedSASLMechanisms\nldapwhoami -Y {name} -H ldap://localhost"),
+        ),
+    };
+    rsx! {
+        div { class: "max-w-2xl",
+            p { class: "text-sm leading-relaxed text-base-content/80", "{what}" }
+            p { class: INFO_PARA_CLASS,
+                "On this server - installed: {installed_ready(mark).0}; ready: "
+                Mark { text: installed_ready(mark).1, level: installed_ready(mark).2 }
+            }
+            h4 { class: "{H4} mt-4", "How it is used" }
+            p { class: INFO_PARA_CLASS, "{how}" }
+            pre { class: PRE, "{example}" }
+        }
+        WhereToFind { topic: "plugins" }
+    }
+}
+
+/// A kind tile's summary: what the kind is, how many OpenLDAP offers, and
+/// how many this server has at the top level (in use, loaded, offered).
+fn kind_summary(
+    what: &str,
+    rows: &[(&'static str, String, &'static str, u8)],
+    top: &str,
+) -> String {
+    let here = rows.iter().filter(|r| r.3 == 3).count();
+    let ready = rows.iter().filter(|r| r.3 == 2).count();
+    if rows.iter().all(|r| r.2 == "unknown") {
+        return format!(
+            "{what} {} in OpenLDAP 2.6; which this server has needs the admin connection.",
+            rows.len()
+        );
+    }
+    let ready = if ready > 0 {
+        format!(", {ready} more ready")
+    } else {
+        String::new()
+    };
+    format!(
+        "{what} {} in OpenLDAP 2.6; here {here} {top}{ready}.",
+        rows.len()
+    )
+}
+
+/// Whether a plugin is installed - in this slapd, built in or as a loaded
+/// module - and whether it is ready, usable by configuration alone, from
+/// its mark.
+fn installed_ready(mark: &str) -> (&'static str, &'static str, u8) {
+    match mark {
+        "in use" => ("yes", "yes, in use", 3),
+        "built in" => ("yes, built in", "yes", 2),
+        "loaded" => ("yes, a loaded module", "yes", 2),
+        "offered" => ("yes", "yes, offered", 3),
+        "socket, certificates" => ("yes", "over ldapi:// or with a client certificate", 2),
+        "not loaded" => ("not known: a module, not loaded", "no: load it first", 1),
+        "not in this build" => ("no", "no", 0),
+        "not offered" => ("no, or turned off", "no", 1),
+        _ => ("unknown", "unknown", 0),
+    }
+}
+
+/// A kind tile's modal table: each plugin a link to its own modal, with
+/// whether it is installed and ready here.
+#[component]
+fn KindTable(kind: &'static str, rows: Vec<(&'static str, String, &'static str, u8)>) -> Element {
+    rsx! {
+        table { class: "table table-xs mt-1 text-xs",
+            thead {
+                tr { th { "Plugin" } th { "What it does" } th { "Installed" } th { "Ready" } }
+            }
+            tbody {
+                for (name , what , mark , level) in rows {
+                    tr { key: "{name}",
+                        td { class: "align-top font-mono whitespace-nowrap",
+                            InfoButton { title: name.to_string(), label: name.to_string(), wide: true,
+                                PluginInfo { kind, name, what: what.clone(), mark, level }
+                            }
+                        }
+                        td { class: "align-top text-base-content/80", "{what}" }
+                        td { class: "align-top", "{installed_ready(mark).0}" }
+                        td { class: "align-top",
+                            Mark { text: installed_ready(mark).1, level: installed_ready(mark).2 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 fn PluginTable(rows: Vec<(&'static str, String, &'static str, u8)>) -> Element {
     rsx! {
@@ -428,6 +547,16 @@ pub fn Plugins() -> Element {
         format!("{total} plugins OpenLDAP 2.6 offers, in five kinds; which this server has needs the admin connection.")
     };
 
+    // The five kinds, one tile each: title, page slug, what it is, its
+    // rows, the word for the ones this server uses.
+    let kinds: Vec<(&'static str, &'static str, &'static str, Vec<_>, &'static str)> = vec![
+        ("Backends", "backends", "Where a database's entries come from: one per database.", backends.clone(), "in use"),
+        ("Overlays", "overlays", "Sit in front of a database and change what its operations do.", overlays.clone(), "in use"),
+        ("Password modules", "password-modules", "Add schemes for userPassword, beyond the built-in {SSHA}, {SHA}, {SMD5}, {MD5}, {CRYPT} and {CLEARTEXT}.", password.clone(), "loaded"),
+        ("Contrib modules", "contrib", "Shipped in the source tree's contrib/slapd-modules, maintained less closely than the core, and built only by some distributions.", contrib.clone(), "loaded"),
+        ("SASL mechanisms", "sasl", "Plugins of the Cyrus SASL library rather than of slapd: what it offers is what the library on the server has.", sasl_rows.clone(), "offered"),
+    ];
+
     rsx! {
         h1 { class: "mb-2 text-2xl font-semibold", "Plugins" }
         p { class: "mb-4 text-sm text-base-content/80",
@@ -475,6 +604,18 @@ pub fn Plugins() -> Element {
                     PluginTable { rows: sasl_rows }
                 }
                 WhereToFind { topic: "plugins" }
+            }
+            for (title, slug, what, rows, top) in kinds {
+                Tile {
+                    key: "{slug}",
+                    title,
+                    to: Route::PluginsTopic { topic: slug.into() },
+                    summary: kind_summary(what, &rows, top),
+                    wide: true,
+                    p { class: "text-sm leading-relaxed text-base-content/80", "{what}" }
+                    div { class: "mt-3", KindTable { kind: slug, rows } }
+                    WhereToFind { topic: "plugins" }
+                }
             }
         }
     }

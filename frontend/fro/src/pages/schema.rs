@@ -9,7 +9,7 @@
 //! page (`/api/object-classes`).
 use crate::api::{self, ObjectClass, SchemaSources};
 use crate::app::Route;
-use crate::components::{InfoButton, INFO_PARA_CLASS, NOTE_CLASS};
+use crate::components::{InfoButton, WhereToFind, INFO_PARA_CLASS, NOTE_CLASS};
 use dioxus::prelude::*;
 use dioxus_router::Link;
 use std::collections::{HashMap, HashSet};
@@ -26,6 +26,23 @@ fn is_server_internal(c: &ObjectClass) -> bool {
 fn name_of(c: &ObjectClass) -> String {
     c.name.clone().unwrap_or_default()
 }
+
+/// The "schema files" link's modal on the diagram page.
+const SCHEMA_FILES: &str = "A schema file defines object classes and attributes. OpenLDAP ships them with the server, one per subject: core (person, organization, groupOfNames), cosine, inetorgperson, nis (posixAccount, posixGroup) and more. Each comes in two forms: name.schema for the old slapd.conf, and name.ldif to load into cn=config.\n\nA file does nothing until it is loaded. Loading adds it to cn=config as an entry under cn=schema,cn=config; slapd then keeps its own copy in slapd.d, and the original file can change or go without affecting the server. Classes from every loaded file are published together in cn=Subschema, which this diagram reads.";
+
+/// The example in that modal: the start of core.ldif, trimmed to the
+/// person class and one of its attributes.
+const SCHEMA_EXAMPLE: &str = "dn: cn=core,cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: core
+olcAttributeTypes: ( 2.5.4.4 NAME ( 'sn' 'surname' )
+  DESC 'RFC2256: last (family) name(s) for which the entity is known by'
+  SUP name )
+olcObjectClasses: ( 2.5.6.6 NAME 'person'
+  DESC 'RFC2256: a person'
+  SUP top STRUCTURAL
+  MUST ( sn $ cn )
+  MAY ( userPassword $ telephoneNumber $ seeAlso $ description ) )";
 
 // Geometry, in SVG user units (= CSS px at 100%).
 const BOX_H: f64 = 26.0;
@@ -173,8 +190,34 @@ fn layout(classes: Vec<ObjectClass>) -> Layout {
     }
 }
 
+/// /schema - the header's Schema link: a tile per view of the schema, the
+/// diagram first.
 #[component]
 pub fn Schema() -> Element {
+    rsx! {
+        h1 { class: "mb-2 text-2xl font-semibold", "Schema" }
+        p { class: "mb-4 max-w-4xl text-sm text-base-content/80",
+            "The schema says which object classes and attributes the server knows: what an entry may be, and what it must and may hold."
+        }
+        div { class: "flex flex-wrap items-stretch gap-4",
+            super::tile::Tile {
+                title: "Diagram",
+                to: Route::SchemaDiagram {},
+                summary: "Every object class the server has loaded, drawn as a tree of what each builds on, read live from the server.".to_string(),
+                p { class: "text-sm leading-relaxed text-base-content/80",
+                    "One box per object class, with a line from each class to the class it builds on (its SUP), from top on the left. The classes are read live from the server's cn=Subschema, so a schema file loaded into cn=config shows up here."
+                }
+                p { class: INFO_PARA_CLASS,
+                    "Click a class to highlight its chain up to top and see its required (MUST) and allowed (MAY) attributes, its definition as the server sent it, and the schema file it comes from."
+                }
+            }
+        }
+    }
+}
+
+/// /schema/diagram - every object class as a graph of what it builds on.
+#[component]
+pub fn SchemaDiagram() -> Element {
     let data = use_resource(api::object_classes);
     // Which file each class comes from; needs the admin connection.
     let sources = use_resource(api::admin_schema_sources);
@@ -187,7 +230,11 @@ pub fn Schema() -> Element {
     let selected = use_signal(|| Some("inetOrgPerson".to_string()));
 
     rsx! {
-        h1 { class: "mb-2 text-2xl font-semibold", "Schema" }
+        div { class: "mb-2 flex items-baseline gap-3",
+            Link { class: "link link-primary text-sm", to: Route::Schema {}, "Schema" }
+            span { class: "text-base-content/50", "/" }
+            h1 { class: "text-2xl font-semibold", "Diagram" }
+        }
         p { class: "mb-4 text-sm text-base-content/80",
             "How the server's object classes relate: each line joins a class to the class it builds on ("
             InfoButton {
@@ -208,7 +255,19 @@ pub fn Schema() -> Element {
             "Click a class to see its chain, its attributes, its definition and the schema file it comes from."
         }
         p { class: "mb-4 text-sm text-base-content/80",
-            "The classes come from schema files - here core, cosine and inetorgperson - loaded into cn=config, merged with the classes slapd defines itself, and published in cn=Subschema, which is what this page reads. "
+            "The classes come from "
+            InfoButton { title: "Schema files", label: "schema files", wide: true,
+                body: SCHEMA_FILES.to_string(),
+                div { class: "mt-4 max-w-4xl",
+                    h4 { class: super::tile::H4, "Example: person, from core.ldif" }
+                    pre { class: super::tile::PRE, "{SCHEMA_EXAMPLE}" }
+                    p { class: INFO_PARA_CLASS,
+                        "The dn names the file's entry under cn=schema,cn=config. Each olcAttributeTypes line defines an attribute by its OID and names; each olcObjectClasses line a class: its OID, its name, the class it builds on (SUP), its kind (STRUCTURAL, AUXILIARY or ABSTRACT), and the attributes an entry of it MUST and MAY hold. A line that goes on starts with a space."
+                    }
+                }
+                WhereToFind { topic: "schema" }
+            }
+            " - here core, cosine and inetorgperson - loaded into cn=config, merged with the classes slapd defines itself, and published in cn=Subschema, which is what this page reads. "
             Link { class: "link link-primary", to: Route::Config {}, "The files themselves, core.schema first, are on the Config page" }
             "."
         }

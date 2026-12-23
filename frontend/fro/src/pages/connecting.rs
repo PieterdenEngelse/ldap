@@ -76,6 +76,8 @@ const PAM_UNIX: usize = 28;
 const PAM_SSS: usize = 29;
 const ACCESS_RULES: usize = 30;
 const BOUND: usize = 31;
+const KEYCLOAK: usize = 32;
+const SSO_SERVER: usize = 33;
 
 /// Words in a term's own text that open another term, as
 /// (the term whose text, the word, the term it opens). Only the word's
@@ -90,7 +92,7 @@ const SUBLINKS: &[(usize, &str, usize)] = &[
     (SEARCHES, "bound identity", BOUND),
 ];
 
-const TERMS: [Term; 32] = [
+const TERMS: [Term; 34] = [
     Term {
         title: "PAM: Pluggable Authentication Modules",
         slug: "pam",
@@ -282,6 +284,18 @@ const TERMS: [Term; 32] = [
         slug: "bound-identity",
         body: "Who a connection is to the server: the identity its last successful bind set. After a simple bind it is the DN given, such as uid=jdoe,ou=people,dc=example,dc=local. After a SASL bind it is the mechanism's user mapped to a DN - EXTERNAL over ldapi:// as root becomes gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth. A connection that never bound, or whose last bind failed, is anonymous.\n\nEvery access rule is judged against it: the by clauses of olcAccess - self, users, anonymous, dn=..., group=... - match the bound identity, not the person at the keyboard. ldapwhoami shows it; it prints anonymous when there is none.",
         place: "bind",
+    },
+    Term {
+        title: "Keycloak",
+        slug: "keycloak",
+        body: "An open-source identity provider from Red Hat, also sold as the Red Hat build of Keycloak. Applications send their users to it to log in, and it hands back an OpenID Connect or SAML token naming the user. It is a Java program, so it runs on Linux, on Windows or in a container.\n\nIts users come from its own database or from a directory: User federation > LDAP connects it to OpenLDAP, 389 DS or Active Directory, with a service account, the users' DN and mappers for attributes and groups. It can import the users or look them up at each login, and it adds MFA, password rules and brute-force protection in front of the directory.",
+        place: "keycloak",
+    },
+    Term {
+        title: "SSO server: the identity provider",
+        slug: "sso-server",
+        body: "The server that does single sign-on, also called the identity provider (IdP): the one place users log in. An application whose user is not logged in sends the browser there; the SSO server checks the password against LDAP - a search, then a bind - and sends the browser back with a signed token naming the user and their groups. The next application gets the same user without a second password, from the SSO server's own session.\n\nKeycloak, Authentik, Authelia, Dex, LemonLDAP::NG, Shibboleth and Apereo CAS read their users from LDAP; AD FS and Entra ID from Active Directory. Applications speak to it in OpenID Connect or SAML and never see the directory or the password.",
+        place: "sso-server",
     },
 ];
 
@@ -483,7 +497,7 @@ fn DiagramBody() -> Element {
                         lines: vec![vec![("search as service account", Some(SEARCH_SA)), (", ", None), ("bind as user", Some(BIND_USER))]],
                     }
                     TermNode { x: BX, y: ROW[2], w: BW, h: BOX_H, onpick: pick,
-                        title: vec![("Keycloak or another SSO server", None)],
+                        title: vec![("Keycloak", Some(KEYCLOAK)), (" or another ", None), ("SSO server", Some(SSO_SERVER))],
                         lines: vec![vec![("the only one that talks LDAP", Some(TALKS))]],
                     }
                     TermNode { x: BX, y: ROW[3], w: BW, h: BOX_H, onpick: pick,
@@ -551,6 +565,23 @@ pub fn ConnectingPage(page: String) -> Element {
     }
 }
 
+/// The "middleman" link's modal on Home's Connecting tile.
+const MIDDLEMAN: &str = "The middleman is whatever sits between the person logging in and the directory. Nobody talks LDAP themselves: they type a name and password into a login prompt, a web page or an app, and that program asks the directory.";
+
+/// The "nslcd" link's modal, in the middleman modal and the tile's table.
+const NSLCD: &str = "nslcd is the daemon of nss-pam-ldapd: a small service that answers NSS and PAM from one LDAP server. NSS's ldap module asks it for users and groups (posixAccount and posixGroup entries); PAM's pam_ldap asks it to check a password, which it does by binding as the user.\n\nIt has no cache: while the server is down, directory users are unknown to the machine. SSSD does the same job with a cache, Kerberos and Active Directory; nslcd is the choice for a small server on plain LDAP.";
+
+/// A link to the nslcd modal, inside running text.
+#[component]
+fn NslcdLink() -> Element {
+    rsx! {
+        InfoButton { title: "nslcd (nss-pam-ldapd)", label: "nslcd", wide: true,
+            body: NSLCD.to_string(),
+            WhereToFind { topic: "nslcd" }
+        }
+    }
+}
+
 #[component]
 pub(super) fn ConnectingTile() -> Element {
     let body = rsx! {
@@ -571,7 +602,9 @@ pub(super) fn ConnectingTile() -> Element {
                     tbody {
                         tr {
                             td { class: "align-top font-medium", "Linux" }
-                            td { class: "align-top text-base-content/80", "NSS and PAM ask SSSD (or nslcd), which reads posixAccount and posixGroup entries and checks passwords by bind - over TLS only." }
+                            td { class: "align-top text-base-content/80", "NSS and PAM ask SSSD (or "
+                                NslcdLink {}
+                                "), which reads posixAccount and posixGroup entries and checks passwords by bind - over TLS only." }
                         }
                         tr {
                             td { class: "align-top font-medium", "Applications" }
@@ -603,7 +636,20 @@ pub(super) fn ConnectingTile() -> Element {
                     InfoButton { title: "Connecting to LDAP", wide: true, {body} }
                 }
                 p { class: "text-sm text-base-content/80",
-                    "How operating systems and applications reach the directory: a middleman searches for the user and checks the password with a bind. "
+                    "How operating systems and applications reach the directory: a "
+                    InfoButton { title: "The middleman", label: "middleman", wide: true,
+                        body: MIDDLEMAN.to_string(),
+                        p { class: INFO_PARA_CLASS,
+                            "On Linux it is SSSD or "
+                            NslcdLink {}
+                            ", behind PAM and NSS. For a web application such as GLPI or Grafana it is the application itself. With single sign-on it is the SSO server, such as Keycloak, and the applications behind it never see the directory. For a Windows login it is a domain controller, against Active Directory rather than OpenLDAP."
+                        }
+                        p { class: INFO_PARA_CLASS,
+                            "Each one does the same two jobs: it searches the directory for the user, usually as its own service account, to find the entry and its groups; then it binds as that entry with the password typed. A successful bind means the password is right. The directory never hands the password out."
+                        }
+                        WhereToFind { topic: "middleman" }
+                    }
+                    " searches for the user and checks the password with a bind. "
                     Link { class: "link link-primary", to: Route::ConnectingPage { page: "diagram".into() }, "diagram" }
                     " · "
                     a { class: "link link-primary", href: "{DOC_PAGE}", target: "_blank", rel: "noopener noreferrer",
