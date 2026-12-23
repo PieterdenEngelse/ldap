@@ -86,6 +86,7 @@ jobs:
           path: |
             dist/out/ldap-${{ needs.zip.outputs.version }}-x64.msi
             dist/out/ldap-x64.msi
+            dist/out/ldap-*-x64.msi
           if-no-files-found: error
 
   release:
