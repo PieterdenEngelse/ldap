@@ -27,6 +27,7 @@ mod gui;
 mod home;
 mod identification;
 mod idp_check;
+mod interop;
 mod log;
 mod monitor;
 mod monitor_performance;
@@ -47,6 +48,7 @@ mod security;
 mod security_diagram;
 mod security_topic;
 mod sso;
+mod sso_parts;
 mod subpage;
 mod text_format;
 mod tile;
@@ -63,6 +65,7 @@ pub use gui::Gui;
 pub use home::Home;
 pub use identification::{Identification, IdentificationOption};
 pub use idp_check::IdpCheck;
+pub use interop::{Interop, InteropItem, InteropTopic};
 pub use log::{AppLog, Log};
 pub use monitor::Monitor;
 pub use monitor_topic::MonitorTopic;
@@ -75,7 +78,7 @@ pub use plugins::Plugins;
 pub use schema::{Schema, SchemaDiagram};
 pub use security::Security;
 pub use security_topic::SecurityTopic;
-pub use sso::Sso;
+pub use sso::{Sso, SsoPart, SsoTopic};
 pub use subpage::{
     AuthenticationSub, AuthorisationSub, ConceptPerformance, DistributedTopic, Ds389Topic,
     HomeTopic, PluginsTopic, ReplicationSub, TextFormatTopic,

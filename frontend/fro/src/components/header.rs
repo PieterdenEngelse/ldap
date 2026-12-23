@@ -71,6 +71,7 @@ pub fn Header() -> Element {
                             }
                         }
                     }
+                    Link { class: "link link-hover", to: Route::Interop {}, "InterOP" }
                     Link { class: "link link-hover", to: Route::Plugins {}, "Plugins" }
                     Link { class: "link link-hover", to: Route::Commands {}, "Commands" }
                     Link { class: "link link-hover", to: Route::Gui {}, "GUI" }

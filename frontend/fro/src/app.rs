@@ -7,9 +7,10 @@ use crate::pages::{
     AppLog, AuthenticationOption, AuthenticationOs, AuthenticationSub, AuthorisationSub, Commands,
     CommandsSide, Concept, ConceptPerformance, Config, ConfigTopic, ConnectingPage,
     DistributedDirectories, DistributedTopic, Ds389, Ds389Topic, Gui, Home, HomeTopic,
-    Identification, IdentificationOption, IdpCheck, Log, Monitor, MonitorTopic, ObjectClasses,
-    OpenDj, OpenLdap, OpenLdapTopic, PageNotFound, Plugins, PluginsTopic, ReplicationSub, Schema,
-    SchemaDiagram, Security, SecurityTopic, Sso, TextFormat, TextFormatTopic,
+    Identification, IdentificationOption, IdpCheck, Interop, InteropItem, InteropTopic, Log,
+    Monitor, MonitorTopic, ObjectClasses, OpenDj, OpenLdap, OpenLdapTopic, PageNotFound, Plugins,
+    PluginsTopic, ReplicationSub, Schema, SchemaDiagram, Security, SecurityTopic, Sso, SsoPart,
+    SsoTopic, TextFormat, TextFormatTopic,
 };
 use dioxus::prelude::*;
 use dioxus_router::{Outlet, Routable, Router};
@@ -74,6 +75,16 @@ pub enum Route {
         IdpCheck { os: String },
         #[route("/sso/:os")]
         Sso { os: String },
+        #[route("/sso/:os/:topic")]
+        SsoTopic { os: String, topic: String },
+        #[route("/sso/:os/:topic/:part")]
+        SsoPart { os: String, topic: String, part: String },
+        #[route("/interop")]
+        Interop {},
+        #[route("/interop/:topic")]
+        InteropTopic { topic: String },
+        #[route("/interop/:topic/:item")]
+        InteropItem { topic: String, item: String },
         #[route("/plugins")]
         Plugins {},
         #[route("/plugins/:topic")]
