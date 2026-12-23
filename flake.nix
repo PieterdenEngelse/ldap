@@ -69,7 +69,7 @@
       cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
         inherit src;
         name = "ldap-app-${version}";
-        hash = "sha256-Rwe0kfD7CgfbH0UXQ15YWxSDd2vaUFwwu+CdZ5YApJQ=";
+        hash = "sha256-82LsiPCZADVVqcFwZeE1QrcAlw3hqQwAYUFP59eMdgE=";
       };
 
       fx = fenix.packages.${system};
