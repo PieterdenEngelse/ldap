@@ -276,7 +276,13 @@ pub fn SsoTopic(os: String, topic: String) -> Element {
     let topic_slug = tile.map(|t| t.1).unwrap_or_default();
     rsx! {
         {heading(slug, os_title, Some(title))}
-        p { class: "mb-4 max-w-4xl text-sm text-base-content/80", "{summary}" }
+        p { class: "mb-4 max-w-4xl text-sm text-base-content/80",
+            "{summary}"
+            if topic_slug == "how-a-login-goes" {
+                " "
+                super::sso_flow_diagram::LoginFlowDiagram {}
+            }
+        }
         div { class: "flex flex-wrap items-stretch gap-4",
             for p in super::sso_parts::parts(topic_slug) {
                 Tile {

@@ -320,6 +320,15 @@ pub fn IdentificationOption(os: String, option: String) -> Element {
         if option == "identity-provider" {
             div { class: "flex flex-wrap items-stretch gap-4",
                 Tile {
+                    title: "This box",
+                    to: Route::IdpThisBox { os: os_slug.into() },
+                    summary: super::idp_this_box::SUMMARY.to_string(),
+                    p { class: INFO_PARA_CLASS, "{super::idp_this_box::SUMMARY}" }
+                    p { class: INFO_PARA_CLASS,
+                        "The page asks the app's backend, live: systemd units or Windows services, processes, the user's podman and docker containers, the usual install folders and config files (their LDAP lines, never a secret), and the OpenID Connect discovery document on the local ports these servers use. Then the machine's own side: the Kerberos ticket, the realm, SSSD, and on Windows the domain and Entra ID join. It also lists what it checked and what it could not read without an administrator."
+                    }
+                }
+                Tile {
                     title: "How to check the identity provider",
                     to: Route::IdpCheck { os: os_slug.into() },
                     summary: super::idp_check::SUMMARY.to_string(),

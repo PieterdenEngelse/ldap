@@ -9,6 +9,7 @@ pub mod directory;
 pub mod ds389;
 pub mod envfile;
 pub mod gui;
+pub mod idp;
 pub mod parts;
 pub mod service;
 pub mod settings;

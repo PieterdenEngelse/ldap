@@ -25,6 +25,7 @@ pub fn router(cfg: AppState) -> Router {
         .route("/api/root-dse", get(root_dse))
         .route("/api/service/run/{id}", post(run_service))
         .route("/api/system", get(system))
+        .route("/api/idp", get(idp))
         .route("/api/gui", get(gui_list))
         .route("/api/gui/start/{id}", post(gui_start))
         .route("/api/ds389", get(ds389_server))
@@ -148,6 +149,15 @@ async fn run_service(headers: HeaderMap, Path(id): Path<String>) -> (StatusCode,
 /// The OS, how the app was started, and what the Windows MSI set up (system.rs).
 async fn system() -> Json<Value> {
     Json(json!(crate::system::get()))
+}
+
+/// The identity providers on this machine (the "This box" page). It runs
+/// systemctl, curl and ps, so off the async threads.
+async fn idp() -> Json<Value> {
+    let r = tokio::task::spawn_blocking(crate::idp::get)
+        .await
+        .unwrap_or_default();
+    Json(json!(r))
 }
 
 async fn gui_list() -> Json<Value> {

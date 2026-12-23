@@ -520,3 +520,98 @@ pub async fn admin_app_log() -> Result<AppLog, String> {
 pub async fn admin_schema() -> Result<AdminTree, String> {
     get_json("/api/admin/schema").await
 }
+
+/// GET /api/idp: the identity providers on this machine, for the "This
+/// box" page. Mirrors backend/src/idp.rs - change the two together.
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpReport {
+    pub os: Option<String>,
+    pub providers: Vec<IdpProvider>,
+    pub not_found: Vec<String>,
+    pub other_oidc: Vec<IdpDiscovery>,
+    pub machine: Vec<IdpFact>,
+    pub checks: Vec<String>,
+    pub limits: Vec<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpProvider {
+    pub name: Option<String>,
+    pub speaks: Option<String>,
+    pub active: bool,
+    pub units: Vec<IdpUnit>,
+    pub processes: Vec<IdpProc>,
+    pub containers: Vec<IdpContainer>,
+    pub installed: Vec<String>,
+    pub configs: Vec<IdpConfig>,
+    pub discovery: Vec<IdpDiscovery>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpUnit {
+    pub name: Option<String>,
+    pub scope: Option<String>,
+    pub active_state: Option<String>,
+    pub sub_state: Option<String>,
+    pub since: Option<String>,
+    pub main_pid: Option<String>,
+    pub file: Option<String>,
+    pub exec: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpProc {
+    pub pid: Option<u32>,
+    pub user: Option<String>,
+    pub command: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpContainer {
+    pub engine: Option<String>,
+    pub name: Option<String>,
+    pub image: Option<String>,
+    pub state: Option<String>,
+    pub ports: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpConfig {
+    pub path: Option<String>,
+    pub readable: bool,
+    pub ldap_urls: Vec<String>,
+    pub lines: Vec<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpDiscovery {
+    pub url: Option<String>,
+    pub issuer: Option<String>,
+    pub authorization_endpoint: Option<String>,
+    pub token_endpoint: Option<String>,
+    pub userinfo_endpoint: Option<String>,
+    pub jwks_uri: Option<String>,
+    pub end_session_endpoint: Option<String>,
+    pub scopes: Vec<String>,
+    pub claims: Vec<String>,
+    pub grant_types: Vec<String>,
+    pub signing_algs: Vec<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct IdpFact {
+    pub label: Option<String>,
+    pub value: Option<String>,
+}
+
+pub async fn idp() -> Result<IdpReport, String> {
+    get_json("/api/idp").await
+}
