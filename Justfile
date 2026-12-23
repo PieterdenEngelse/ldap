@@ -232,12 +232,17 @@ dist-windows:
     nix build .#ldap-app-windows -o result-windows
     nix build .#ldap-app-ui -o result-ui
     rm -rf dist/stage/windows && mkdir -p dist/stage/windows dist/out
-    install -m644 result-windows/bin/ldap-backend.exe dist/stage/windows/ldap-backend.exe
-    cp -rL result-ui dist/stage/windows/web && chmod -R u+w dist/stage/windows/web
+    # -p keeps the store's fixed mtimes, so the zip is byte-identical
+    # from one build to the next (see the cmp below).
+    install -p -m644 result-windows/bin/ldap-backend.exe dist/stage/windows/ldap-backend.exe
+    cp -rLp result-ui dist/stage/windows/web && chmod -R u+w dist/stage/windows/web
     # The zip, for running without installing: unzip anywhere, start
     # ldap-backend.exe (docs/install.md). Also the MSI's input.
-    z=$PWD/dist/out/ldap-$v-windows-x64.zip; rm -f "$z"
-    (cd dist/stage/windows && zip -qr "$z" ldap-backend.exe web) && zip -qj "$z" docs/install.md dist/windows/LDAP.url
+    z=$PWD/dist/out/ldap-$v-windows-x64.zip; t=$z.new; rm -f "$t"
+    (cd dist/stage/windows && zip -qrX "$t" ldap-backend.exe web) && zip -qjX "$t" docs/install.md dist/windows/LDAP.url
+    # An unchanged zip keeps its old mtime, so test-windows still accepts
+    # MSIs built (or downloaded) after it; a changed one makes them stale.
+    if cmp -s "$t" "$z"; then rm "$t"; else mv "$t" "$z"; fi
     # The same under a name without a version, for the README's link
     # (github.com/…/releases/latest/download/<name> needs a name that is
     # the same in every release). build-msi.ps1 does the same for the MSI.
